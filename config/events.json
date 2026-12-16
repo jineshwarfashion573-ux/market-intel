@@ -1,0 +1,26 @@
+[
+ {
+  "date": "2026-12-18",
+  "title": "RBI: minutes of the December 2-4 MPC meeting",
+  "region": "India",
+  "source": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64116"
+ },
+ {
+  "date": "2027-01-27",
+  "title": "US FOMC decision (meeting Jan 26-27; announcement is late night IST)",
+  "region": "US",
+  "source": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"
+ },
+ {
+  "date": "2027-02-05",
+  "title": "RBI MPC policy decision (meeting Feb 3-5)",
+  "region": "India",
+  "source": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62422"
+ },
+ {
+  "date": "2027-03-17",
+  "title": "US FOMC decision (meeting Mar 16-17)",
+  "region": "US",
+  "source": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"
+ }
+]

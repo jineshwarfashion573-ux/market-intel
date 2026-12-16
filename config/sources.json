@@ -1,0 +1,296 @@
+[
+ {
+  "id": "et-markets",
+  "name": "Economic Times Markets",
+  "url": "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true
+ },
+ {
+  "id": "et-stocks",
+  "name": "Economic Times Stocks",
+  "url": "https://economictimes.indiatimes.com/markets/stocks/rssfeeds/2146842.cms",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true
+ },
+ {
+  "id": "moneycontrol",
+  "name": "Moneycontrol",
+  "url": "https://www.moneycontrol.com/rss/marketreports.xml",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true
+ },
+ {
+  "id": "bs-markets",
+  "name": "Business Standard Markets",
+  "url": "https://www.business-standard.com/rss/markets-106.rss",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true
+ },
+ {
+  "id": "bs-finance",
+  "name": "Business Standard Finance",
+  "url": "https://www.business-standard.com/rss/finance-103.rss",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true
+ },
+ {
+  "id": "mint-markets",
+  "name": "Mint Markets",
+  "url": "https://www.livemint.com/rss/markets",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true
+ },
+ {
+  "id": "mint-companies",
+  "name": "Mint Companies",
+  "url": "https://www.livemint.com/rss/companies",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true
+ },
+ {
+  "id": "cnbctv18",
+  "name": "CNBC-TV18",
+  "url": "https://www.cnbctv18.com/commonfeeds/v1/cne/rss/market.xml",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true
+ },
+ {
+  "id": "hbl-markets",
+  "name": "BusinessLine Markets",
+  "url": "https://www.thehindubusinessline.com/markets/feeder/default.rss",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true
+ },
+ {
+  "id": "businesstoday",
+  "name": "Business Today",
+  "url": "https://www.businesstoday.in/rssfeeds/?id=225346",
+  "kind": "media",
+  "credibility": 10,
+  "enabled": true
+ },
+ {
+  "id": "reuters",
+  "name": "Reuters (via GDELT index)",
+  "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:reuters.com%20(india%20OR%20rupee%20OR%20sensex%20OR%20tariff%20OR%20oil)&mode=artlist&maxrecords=50&timespan=1d&format=json",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "format": "gdelt"
+ },
+ {
+  "id": "ndtvprofit",
+  "name": "NDTV Profit (via GDELT index)",
+  "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:ndtvprofit.com%20(india%20OR%20rupee%20OR%20sensex%20OR%20tariff%20OR%20oil)&mode=artlist&maxrecords=50&timespan=1d&format=json",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "format": "gdelt"
+ },
+ {
+  "id": "bloomberg",
+  "name": "Bloomberg (via GDELT index)",
+  "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:bloomberg.com%20(india%20OR%20rupee%20OR%20sensex%20OR%20tariff%20OR%20oil)&mode=artlist&maxrecords=50&timespan=1d&format=json",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "format": "gdelt"
+ },
+ {
+  "id": "nse-ann",
+  "name": "NSE Announcements",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "ann"
+ },
+ {
+  "id": "nse-res",
+  "name": "NSE Financial Results",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Financial_Results.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "res"
+ },
+ {
+  "id": "nse-act",
+  "name": "NSE Corporate Actions",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Corporate_action.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "act"
+ },
+ {
+  "id": "nse-brd",
+  "name": "NSE Board Meetings",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Board_Meetings.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "brd"
+ },
+ {
+  "id": "nse-ins",
+  "name": "NSE Insider Trading",
+  "url": "https://nsearchives.nseindia.com/content/RSS/InsiderTrading.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "ins"
+ },
+ {
+  "id": "nse-shp",
+  "name": "NSE Shareholding Pattern",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Shareholding_Pattern.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "shp"
+ },
+ {
+  "id": "nse-sast",
+  "name": "NSE SAST Regulation 29",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Sast_Regulation29.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "sast"
+ },
+ {
+  "id": "nse-pledge",
+  "name": "NSE Promoter Encumbrance",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Sast_Regulation31.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "pledge"
+ },
+ {
+  "id": "nse-cir",
+  "name": "NSE Circulars",
+  "url": "https://nsearchives.nseindia.com/content/RSS/Circulars.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "exchange": "cir"
+ },
+ {
+  "id": "bse-notices",
+  "name": "BSE Notices",
+  "url": "https://www.bseindia.com/data/xml/notices.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true
+ },
+ {
+  "id": "sebi",
+  "name": "SEBI",
+  "url": "https://www.sebi.gov.in/sebirss.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true
+ },
+ {
+  "id": "rbi-press",
+  "name": "RBI Press Releases",
+  "url": "https://rbi.org.in/pressreleases_rss.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true
+ },
+ {
+  "id": "rbi-notif",
+  "name": "RBI Notifications",
+  "url": "https://rbi.org.in/notifications_rss.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true
+ },
+ {
+  "id": "pib",
+  "name": "PIB (Government of India)",
+  "url": "https://pib.gov.in/RssMain.aspx?ModId=6&reg=3&lang=1",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true
+ },
+ {
+  "id": "fed",
+  "name": "US Federal Reserve",
+  "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+  "kind": "official",
+  "credibility": 15,
+  "enabled": true,
+  "region": "global"
+ },
+ {
+  "id": "sec",
+  "name": "US SEC",
+  "url": "https://www.sec.gov/news/pressreleases.rss",
+  "kind": "official",
+  "credibility": 14,
+  "enabled": true,
+  "region": "global"
+ },
+ {
+  "id": "ecb",
+  "name": "European Central Bank",
+  "url": "https://www.ecb.europa.eu/rss/press.html",
+  "kind": "official",
+  "credibility": 14,
+  "enabled": true,
+  "region": "global"
+ },
+ {
+  "id": "imf",
+  "name": "IMF",
+  "url": "https://www.imf.org/en/News/RSS?language=eng",
+  "kind": "official",
+  "credibility": 14,
+  "enabled": false,
+  "region": "global"
+ },
+ {
+  "id": "worldbank",
+  "name": "World Bank (via GDELT index)",
+  "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:worldbank.org&mode=artlist&maxrecords=20&timespan=3d&format=json",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "format": "gdelt",
+  "region": "global"
+ },
+ {
+  "id": "opec",
+  "name": "OPEC (via GDELT index)",
+  "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:opec.org&mode=artlist&maxrecords=20&timespan=3d&format=json",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "format": "gdelt",
+  "region": "global"
+ },
+ {
+  "id": "treasury",
+  "name": "US Treasury (via GDELT index)",
+  "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:treasury.gov&mode=artlist&maxrecords=20&timespan=3d&format=json",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "format": "gdelt",
+  "region": "global"
+ }
+]

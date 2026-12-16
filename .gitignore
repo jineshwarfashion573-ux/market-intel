@@ -1,0 +1,4 @@
+.cache/
+__pycache__/
+web/data/*
+!web/data/.gitkeep
