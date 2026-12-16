@@ -167,7 +167,7 @@ def run(data_dir=None, cache_dir=None, now=None, results=None):
     save(data / "index.json", sorted(p.stem for p in (data / "archive").glob("*.json")))
     save(data / "quotes.json", q)
     save(data / "market.json", market)
-    save(data / "companies.json", [{"symbol": c["symbol"], "name": c["name"], "sector": c["sector"]} for c in companies])
+    save(data / "companies.json", [{"symbol": c["symbol"], "name": c["name"], "sector": c["sector"], "aliases": c["aliases"]} for c in companies])
     save(data / "events.json", load(ROOT / "config" / "events.json", []))
     notified = notify.push([i for i in new if now - i["_when"] < timedelta(hours=6)])
     prev = load(data / "status.json", {})

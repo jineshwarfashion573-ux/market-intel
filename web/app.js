@@ -130,12 +130,38 @@ function searchPage(){
   const opt=(id,label,list)=>`<select id="${id}"><option value="">${label}</option>${list.map(v=>`<option ${F[id]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`;
   const all=D.history||D.latest;
   const uniq=k=>[...new Set(all.flatMap(i=>i[k]))].sort();
-  return companyFinder()+`<div class="row"><input id="fq" placeholder="Keyword, company or symbol" value="${esc(F.fq||"")}"><input id="fd" type="date" value="${esc(F.fd||"")}">${opt("fc","Category",uniq("categories"))}${opt("fs","Sector",uniq("sectors"))}${opt("fi","Impact",["Positive","Negative","Neutral","Uncertain"])}${opt("fl","Importance",["Critical","High","Medium","Low"])}<button id="hist">Search last 30 days</button></div><div id="results"></div><p class="note">Pick a date to load that day from history (${D.index.length} days stored).</p>`;
+  return `<div class="row"><input id="fq" type="search" list="cos" placeholder="Search a stock or any word, e.g. Infosys" autocomplete="off" style="flex:1 1 100%" value="${esc(F.fq||"")}"><datalist id="cos">${D.companies.map(c=>`<option value="${esc(c.name)}">${esc(c.symbol)}</option>`).join("")}</datalist><input id="fd" type="date" value="${esc(F.fd||"")}">${opt("fc","Category",uniq("categories"))}${opt("fs","Sector",uniq("sectors"))}${opt("fi","Impact",["Positive","Negative","Neutral","Uncertain"])}${opt("fl","Importance",["Critical","High","Medium","Low"])}<button id="hist">Search last 30 days</button></div><div id="results"></div><p class="note">Pick a date to load that day from history (${D.index.length} days stored).</p>`;
+}
+const namesOf=c=>[c.symbol,c.name,...(c.aliases||[])].map(n=>n.toLowerCase());
+function findCompanies(q){
+  if(q.length<2)return {hit:null,maybe:[]};
+  const exact=D.companies.find(c=>c.symbol.toLowerCase()===q)||D.companies.find(c=>namesOf(c).includes(q));
+  if(exact)return {hit:exact,maybe:[]};
+  const maybe=q.length<3?[]:D.companies.filter(c=>namesOf(c).some(n=>n.startsWith(q)||n.includes(" "+q)));
+  return maybe.length===1?{hit:maybe[0],maybe:[]}:{hit:null,maybe:maybe.slice(0,12)};
+}
+function about(i,c){
+  if(i.stocks.some(s=>s.symbol===c.symbol&&s.basis==="named"))return true;
+  const t=(i.title+" "+i.summary).toLowerCase(),n=c.name.toLowerCase();
+  for(let p=t.indexOf(n);p>=0;p=t.indexOf(n,p+1))if(!/[a-z0-9]/.test((t[p-1]||" ")+(t[p+n.length]||" ")))return true;
+  return false;
 }
 function results(){
-  const q=(F.fq||"").toLowerCase();
-  const a=(F.fd?D.dayItems||[]:D.history||D.latest).filter(i=>(!q||(i.title+" "+i.summary+" "+i.stocks.map(s=>s.symbol+" "+s.name).join(" ")).toLowerCase().includes(q))&&(!F.fc||i.categories.includes(F.fc))&&(!F.fs||i.sectors.includes(F.fs))&&(!F.fi||i.impact===F.fi)&&(!F.fl||i.level===F.fl));
-  $("#results").innerHTML=`<p class="note">${a.length} results</p>`+cards([...a].sort((x,y)=>y.score-x.score));
+  const q=(F.fq||"").trim().toLowerCase();
+  const pool=(F.fd?D.dayItems||[]:D.history||D.latest).filter(i=>(!F.fc||i.categories.includes(F.fc))&&(!F.fs||i.sectors.includes(F.fs))&&(!F.fi||i.impact===F.fi)&&(!F.fl||i.level===F.fl));
+  const {hit,maybe}=findCompanies(q);
+  const more=t=>`<a class="tag" href="https://news.google.com/search?q=${encodeURIComponent(t+" share")}&hl=en-IN&gl=IN&ceid=IN:en" target="_blank" rel="noopener noreferrer">More news on Google News ↗</a>`;
+  if(hit){
+    const mine=newest(pool.filter(i=>about(i,hit)));
+    const rel=hit.sector?newest(main(pool.filter(i=>i.sectors.includes(hit.sector)&&!mine.includes(i)))):[];
+    $("#results").innerHTML=`<div class="card"><b>${esc(hit.name)}</b> (${esc(hit.symbol)})${hit.sector?" · "+esc(hit.sector):""}<br><a class="tag" href="#/stock/${encodeURIComponent(hit.symbol)}">Open stock page</a>${more(hit.name)}</div>`
+    +sec(`News about ${esc(hit.name)} (${mine.length})`,cards(mine,40,"Nothing about this company in the news collected so far. Try Google News above."))
+    +(hit.sector?sec(`Related: ${esc(hit.sector)} sector news (${rel.length})`,cards(rel,20,"No other news for this sector.")):"");
+    return;
+  }
+  const a=pool.filter(i=>!q||(i.title+" "+i.summary+" "+i.stocks.map(s=>s.symbol+" "+s.name).join(" ")).toLowerCase().includes(q));
+  $("#results").innerHTML=(maybe.length?`<p><b>Did you mean</b><br>${maybe.map(c=>`<button data-pick="${esc(c.symbol)}">${esc(c.name)}</button>`).join(" ")}</p>`:"")
+  +(q?`<p>${more(F.fq.trim())}</p>`:"")+`<p class="note">${a.length} results</p>`+cards([...a].sort((x,y)=>y.score-x.score));
 }
 function settings(){
   const chk=(k,l)=>`<label class="tag"><input type="checkbox" data-kind="${k}" ${prefs.kinds.includes(k)?"checked":""}> ${l}</label>`;
@@ -189,6 +215,7 @@ document.addEventListener("error",e=>{if(e.target.classList?.contains("pic"))e.t
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button"); if(!t)return;
   const save=()=>{store.set("watch",watch);store.set("prefs",prefs)};
+  if(t.dataset.pick){F.fq=t.dataset.pick;store.set("filters",F);$("#fq").value=F.fq;results();return}
   if(t.dataset.order)prefs.order=t.dataset.order;
   else if(t.id==="star"){const s=t.dataset.s;watch=watch.includes(s)?watch.filter(x=>x!==s):[...watch,s]}
   else if(t.dataset.rm)watch=watch.filter(x=>x!==t.dataset.rm);
