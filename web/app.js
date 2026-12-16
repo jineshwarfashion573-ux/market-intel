@@ -214,6 +214,7 @@ function render(){
 document.addEventListener("error",e=>{if(e.target.classList?.contains("pic"))e.target.remove()},true);
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button"); if(!t)return;
+  if(t.id==="reload"){reloadNews(t);return}
   const save=()=>{store.set("watch",watch);store.set("prefs",prefs)};
   if(t.dataset.pick){F.fq=t.dataset.pick;store.set("filters",F);$("#fq").value=F.fq;results();return}
   if(t.dataset.order)prefs.order=t.dataset.order;
@@ -240,6 +241,19 @@ async function refresh(){
   const keys=["latest","quotes","market","status","summary","companies","events","index"];
   const got=await Promise.all(keys.map(k=>load(k+".json",D[k])));
   keys.forEach((k,i)=>D[k]=got[i]);
+}
+async function reloadNews(t){
+  t.disabled=true;t.textContent="Loading…";
+  let msg="✓ Up to date";
+  try{
+    const r=await fetch("data/status.json?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw 0;
+    const before=D.status.last_success;
+    await refresh();render();
+    if(D.status.last_success!==before)msg="✓ New news";
+  }catch{msg="No internet"}
+  t.textContent=msg;
+  setTimeout(()=>{t.disabled=false;t.textContent="↻ Refresh"},2500);
 }
 function wants(i){
   const k=prefs.kinds,big=i.score>=prefs.min;
