@@ -24,7 +24,9 @@ Each story:
 - Middle scenes explain WHY, with one daily-life analogy (dukaan, chai, shaadi, cricket, ghar ka budget).
 - Last scene is the one line to remember.
 - "big" is what the board shows: a number or at most 2 words, max 10 characters. "small" is its label, max 32 characters.
-- "say" is the same scene written in Devanagari, for text-to-speech.
+- "say" is the same scene written in Hindi in DEVANAGARI SCRIPT (for example: "बेटा, तेल महँगा हुआ तो..."), for text-to-speech. Never Roman letters in "say". English words and company names are transliterated (मार्केट, बैंक).
+- EVERY other field the listener reads is Hinglish in Roman letters too: title, gains, loses, watch, and the quiz question, options and explanation. No full-English sentences.
+- Stay neutral: no praise or criticism of the government, a party or a person. An allegation stays an allegation ("aarop hai").
 - Real numbers, names and events ONLY from that candidate. A made-up number for explaining is allowed only with "(example)" in "small".
 - "gains" and "loses": who may benefit and who may be hurt, max 3 short items each, may be empty. Use "may"/"ho sakta hai".
 - "watch": one sentence on what to watch next. Never say buy, sell or hold, never give a price target.
