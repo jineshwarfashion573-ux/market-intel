@@ -30,7 +30,19 @@ def segments(text):
     return out
 
 
-def synthesize(text, path):
+def synthesize(text, path, tries=4):
+    for attempt in range(1, tries + 1):         # the service drops a connection now and then
+        try:
+            return _synthesize(text, path)
+        except ImportError:
+            raise
+        except Exception:
+            if attempt == tries:
+                raise
+            time.sleep(3 * attempt)
+
+
+def _synthesize(text, path):
     import edge_tts
     tmp = path.with_suffix(".tmp")
     with open(tmp, "wb") as f:                  # MP3 frames from one voice can simply follow each other
