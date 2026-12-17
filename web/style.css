@@ -21,6 +21,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)
 .card.Positive{border-left-color:var(--up)}.card.Negative{border-left-color:var(--down)}.card.Uncertain{border-left-color:var(--watch)}
 .card h3{font-size:18px;margin:6px 0;line-height:1.4}
 .card h3 a{color:var(--fg)}
+.time{font-size:14px;font-weight:600;color:var(--down);margin-bottom:2px}
 .pic{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:8px;background:var(--bg)}
 h1{font-size:22px;margin:6px 0 14px}
 button.sel{border-color:var(--watch);color:var(--watch);font-weight:600}

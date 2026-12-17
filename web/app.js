@@ -6,8 +6,8 @@ const safeUrl=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[]};
 let watch=store.get("watch",[]);
-let prefs=store.get("prefs",{theme:"light",look:2,widgets:false,notify:false,every:15,min:65,kinds:["critical","watchlist","rbi","policy","results","global"],quiet:false});
-if(prefs.look!==2){prefs.theme="light";prefs.look=2;delete prefs.order;store.set("prefs",prefs)}
+let prefs=store.get("prefs",{theme:"light",look:3,widgets:false,notify:false,every:15,min:65,kinds:["critical","watchlist","rbi","policy","results","global"],quiet:false});
+if(prefs.look!==3){if(prefs.look!==2)prefs.theme="light";prefs.look=3;delete prefs.order;store.set("prefs",prefs)}
 
 const IST={timeZone:"Asia/Kolkata"};
 const when=s=>s&&/T18:30:00(\+00:00|Z)$/.test(s)?new Date(s).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short"}):s?new Date(s).toLocaleString("en-IN",{...IST,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+" IST":"time not given";
@@ -33,12 +33,21 @@ function impactList(i){
   ${groups.map(([s,a])=>`<p><b>${esc(s)} sector</b><br>${stockLinks(a)}</p>`).join("")}
   <p class="note">Sector lists show who is in the sector. The effect can differ from company to company.</p></details>`;
 }
+function stamp(i){
+  const t=itemTime(i);if(!t)return "";
+  if(/T18:30:00(\+00:00|Z)$/.test(t))return `<div class="time">🕒 ${esc(when(t))}</div>`;
+  const d=new Date(t),day=istDay(d),m=Math.max(0,Math.round((Date.now()-d)/6e4));
+  const date=day===istDay(Date.now())?"Today":day===istDay(Date.now()-864e5)?"Yesterday":d.toLocaleDateString("en-IN",{...IST,day:"numeric",month:"short"});
+  const ago=m<1?"just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)+" days ago";
+  return `<div class="time">🕒 ${esc(date)}, ${esc(d.toLocaleTimeString("en-IN",{...IST,hour:"numeric",minute:"2-digit"}))} · ${ago}${i.published&&!i.date_is_seen?"":" (time we found it)"}</div>`;
+}
 function card(i){
   const cls=i.impact, srcs=i.sources.map(s=>`<li><a href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> · ${esc(when(s.published))}<br><span class="note">${esc(s.title)}</span></li>`).join("");
   const stocks=i.stocks.map(s=>{const m=D.market.moves?.[s.symbol];
     return `<li><a href="#/stock/${encodeURIComponent(s.symbol)}">${esc(s.name)} (${esc(s.symbol)})</a> <span class="tag">${s.basis==="named"?"named":"sector exposure"}</span> ${esc(s.why)}${m?` <span class="note">Observed close ${esc(D.market.as_of)}: ${pct(m.change_pct)} (not necessarily caused by this)</span>`:""}</li>`}).join("");
   return `<article class="card ${esc(cls)} ${watched(i)?"watch":""}">
   ${/^https:/.test(i.image||"")?`<img class="pic" src="${safeUrl(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}
+  ${stamp(i)}
   <div class="meta"><b class="${i.level==="Critical"||i.level==="High"?"warn":""}">${esc(i.level)} ${i.score}</b> · <span class="${cls}-t">${esc(cls)}</span> · ${esc(i.status)}${watched(i)?' · <span class="warn">★ watchlist</span>':""}</div>
   <h3><a href="${safeUrl(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.ai_headline||i.title)}</a></h3>
   <div class="meta">${esc(i.sources[0].name)} · ${i.date_is_seen?"first indexed ":"published "}${esc(when(i.published))} · collected ${esc(when(i.collected))}${i.publishers>1?` · ${i.publishers} publishers`:""}</div>
@@ -190,13 +199,13 @@ function view(page,arg){
     case "briefing":return briefing(arg||phase());
     case "search":return searchPage();
     case "settings":return settings();
-    default:{const by=prefs.order||"morning";
+    default:{const by=prefs.order||"latest";
       const news=L.filter(i=>!i.sources[0].id.startsWith("nse-")&&!i.sources[0].id.startsWith("bse-")&&Date.now()-new Date(itemTime(i))<864e5);
-      const list=by==="latest"?byTime:by==="morning"&&news.length?news.sort((x,y)=>!!y.image-!!x.image||y.score-x.score):L;
+      const list=by==="latest"?newest(L.filter(i=>!/^(nse|bse)-/.test(i.sources[0].id))):by==="morning"&&news.length?news.sort((x,y)=>!!y.image-!!x.image||y.score-x.score):L;
       const tab=(k,l)=>`<button data-order="${k}" class="${k===by?"sel":""}">${l}</button>`;
       const today=new Date().toLocaleDateString("en-IN",{...IST,weekday:"long",day:"numeric",month:"long"});
       const avail=["Nifty 50","Sensex","Bank Nifty","India VIX","GIFT Nifty","USD/INR","Gold","Crude Oil (Brent)"].filter(n=>D.quotes[n]);
-      return `<h1>${esc(today)}</h1>${kahaniBanner()}<div class="row">${tab("morning","☀ Morning read")}${tab("latest","Latest")}${tab("important","Most important")}</div>`
+      return `<h1>${esc(today)}</h1>${kahaniBanner()}<div class="row">${tab("latest","🕒 Latest")}${tab("morning","☀ Morning read")}${tab("important","Most important")}</div>`
       +cards(list,40,"No news yet. The first collection run has not happened.")
       +sec("Markets",avail.length?tiles(avail):`<p class="note">No free price source is switched on (see Settings).</p>`)+widgetBox()+sec("Coming up",calendar());}
   }
