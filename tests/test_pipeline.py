@@ -176,6 +176,28 @@ class KahaniTest(unittest.TestCase):
         with self.assertRaises(self.k.BadReply):
             self.k.parse_reply(reply('{"a":'))
 
+    def test_voice_records_once_and_survives_outage(self):
+        from unittest import mock
+        from collector import voice
+        def fake(text, path): path.write_bytes(b"x" * 2000)
+        with tempfile.TemporaryDirectory() as d:
+            self.k.save(Path(d, "2026-12-17.json"), [{"id": "s0", "scenes": [{"text": "a", "say": "क"}] * 1}])
+            self.k.save(Path(d, "index.json"), ["2026-12-17"])
+            with mock.patch.object(voice, "synthesize", side_effect=OSError("down")):
+                self.assertIn("waiting", voice.record(d))
+            with mock.patch.object(voice, "synthesize", side_effect=fake) as tts:
+                self.assertEqual(voice.record(d), "1 scenes recorded")
+                self.assertEqual(voice.record(d), "1 scenes recorded")
+                self.assertEqual(tts.call_count, 1)
+            scene = self.k.load(Path(d, "2026-12-17.json"), [])[0]["scenes"][0]
+            self.assertEqual(scene["audio"], "kahani/audio/2026-12-17/s0-0.mp3")
+
+    def test_voice_moods(self):
+        from collector.voice import segments
+        self.assertEqual(segments("[fun] arre [fun] beta! [sad] market gira. [weird] theek"),
+                         [("fun", "arre beta!"), ("sad", "market gira."), ("calm", "theek")])
+        self.assertEqual(segments("no tags"), [("calm", "no tags")])
+
     def test_writes_once_a_day(self):
         from unittest import mock
         reply = {"stories": [self.story(f"s{n}") for n in range(5)]}

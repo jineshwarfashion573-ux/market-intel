@@ -18,7 +18,7 @@ const GUPTA=`<g><path d="M110 260 Q110 205 170 205 Q230 205 230 260Z" fill="#1D9
 <g fill="none" stroke="#2C2C2C" stroke-width="3"><circle cx="151" cy="166" r="14"/><circle cx="189" cy="166" r="14"/><path d="M165 166H175"/></g>
 <circle cx="151" cy="167" r="5" fill="#2C2C2C"/><circle cx="189" cy="167" r="5" fill="#2C2C2C"/>
 <path d="M141 195 Q156 183 170 193 Q184 183 199 195 Q184 202 170 197 Q156 202 141 195Z" fill="#2C2C2C"/>
-<path d="M156 204 Q170 214 184 204" fill="none" stroke="#712B13" stroke-width="3" stroke-linecap="round"/></g>
+<path class="ksmile" d="M156 204 Q170 214 184 204" fill="none" stroke="#712B13" stroke-width="3" stroke-linecap="round"/><ellipse class="kmouth" cx="170" cy="207" rx="12" ry="7" fill="#712B13"/></g>
 <rect y="250" width="340" height="80" fill="#993C1D"/><rect y="244" width="340" height="14" fill="#712B13"/>
 <path d="M62 244v-30q0-14 22-14t22 14v30z" fill="#B3B3B3"/><path d="M104 220l22-14" stroke="#878787" stroke-width="7" stroke-linecap="round"/>
 <g fill="#FAC775" stroke="#633806" stroke-width="2"><path d="M248 214h20l-3 30h-14z"/><path d="M276 214h20l-3 30h-14z"/></g>
@@ -53,7 +53,7 @@ function kBeforeOpen(){
 
 function kRow(d,s){
   const done=store.get("kdone",{})[d+"~"+s.id];
-  return `<a class="card krow" href="#/kahani/${encodeURIComponent(d+"~"+s.id)}"><span class="kplay">${done?"✓":"▶"}</span><span><b>${esc(s.title)}</b>${s.symbols?.some(x=>watch.includes(x))?'<br><small class="warn">★ Aapka stock</small>':""}${s.id==="recap"?'<br><small class="warn">Poore hafte ka recap</small>':""}</span></a>`;
+  return `<a class="card krow" href="#/kahani/${encodeURIComponent(d+"~"+s.id)}"><span class="kplay">${done?"✓":"▶"}</span><span><b>${esc(s.title)}</b>${s.format?`<br><small class="note">${esc(s.format)}</small>`:""}${s.symbols?.some(x=>watch.includes(x))?'<br><small class="warn">★ Aapka stock</small>':""}${s.id==="recap"?'<br><small class="warn">Poore hafte ka recap</small>':""}</span></a>`;
 }
 function kGuess(){
   const g=store.get("kguess",{}),t=kToday(),word=x=>x==="up"?"▲ Upar":"▼ Neeche";
@@ -92,10 +92,10 @@ function kHome(){
 function kPlayer(key){
   const [d,id]=key.split("~"),s=kStories(d).find(x=>x.id===id);
   if(!s)return `<p class="note">Ye kahani nahi mili. <a href="#/kahani">Wapas</a></p>`;
-  if(K.key!==key){K.key=key;K.step=0;K.pick=null}
+  if(K.key!==key){K.key=key;K.step=0;K.pick=null;K.auto=false}
   const N=s.scenes.length,last=N+1,i=Math.min(K.step,last);
   let big,small,body;
-  if(i<N){({big,small}=s.scenes[i]);body=`<p>${esc(s.scenes[i].text)}</p>`}
+  if(i<N){({big,small}=s.scenes[i]);body=`<p class="kcap">${s.scenes[i].text.split(/\s+/).map(w=>`<span>${esc(w)}</span>`).join(" ")}</p>`}
   else if(i===N){big="Matlab?";small="tumhare paise ke liye";
     const li=(t,c,a)=>a.length?`<p><b class="${c}">${t}</b><br>${a.map(esc).join("<br>")}</p>`:"";
     body=li("Fayda ho sakta hai","up",s.gains)+li("Nuksaan ho sakta hai","down",s.loses)+(s.watch?`<p><b>Aage kya dekhna</b><br>${esc(s.watch)}</p>`:"");}
@@ -107,10 +107,11 @@ function kPlayer(key){
       body+=`<div class="row">${next?`<a class="kbtn" href="#/kahani/${encodeURIComponent(d+"~"+next.id)}">Agli kahani →</a>`:""}<a class="kbtn" href="#/kahani">${next?"Bas itna":"Ho gaya. Kal phir aana"}</a></div>`}
   }
   const size=String(big).length>6?38:48;
-  return `<div class="kstage"><div class="kbar">${Array.from({length:last+1},(_,n)=>`<i class="${n<=i?"on":""}"></i>`).join("")}</div>
+  return `<div class="kstage${K.auto?" kvideo":""}${K.auto&&!kAudio.paused?" talking":""}"><div class="kbar">${Array.from({length:last+1},(_,n)=>`<i class="${n<=i?"on":""}"></i>`).join("")}</div>
   <svg viewBox="0 0 340 330" role="img" aria-label="Gupta ji" font-family="system-ui,sans-serif"><rect x="30" y="18" width="280" height="96" rx="10" fill="#FFFDF7" stroke="#712B13" stroke-width="2"/>
-  <text x="170" y="74" text-anchor="middle" font-size="${size}" font-weight="600" fill="${/^-/.test(big)?"#A32D2D":"#712B13"}">${esc(big)}</text><text x="170" y="99" text-anchor="middle" font-size="${String(small).length>34?10:13}" fill="#993C1D">${esc(small)}</text>${GUPTA}</svg>
+  <text class="kbig" x="170" y="74" text-anchor="middle" font-size="${size}" font-weight="600" fill="${/^-/.test(big)?"#A32D2D":"#712B13"}">${esc(big)}</text><text x="170" y="99" text-anchor="middle" font-size="${String(small).length>34?10:13}" fill="#993C1D">${esc(small)}</text>${GUPTA}</svg>
   <div class="ktext">${body}</div></div>
+  ${i<N?`<div class="kctl"><button data-kvideo class="kvbtn">${K.auto?"⏸ Roko":"▶ 60 sec video dekho"}</button></div>`:""}
   <div class="kctl"><button data-kgo="-1" aria-label="Pichhla">←</button><button data-ktalk>${K.talk?"🔊 Voice on":"🔈 Suno"}</button>${i<last?`<button data-kgo="1" class="sel">Aage →</button>`:`<button data-kgo="restart">Phir se</button>`}</div>
   <p class="note kfoot">${s.url?`Asli news: <a href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.headline)}</a> (${esc(s.source)}). `:""}Kahani AI ne likhi hai aur galat ho sakti hai. Investment advice nahi hai.</p>`;
 }
@@ -121,20 +122,49 @@ function kahaniBanner(){
   return `<a class="card krow kbanner" href="#/kahani"><span class="kplay">▶</span><span><b>Aaj ki Market Kahani</b>${n?` · 🔥 ${n}`:""}<br><small>${esc(s.title)}</small></span></a>`;
 }
 
-function kStop(){window.speechSynthesis?.cancel()}
+const kAudio=new Audio();
+kAudio.addEventListener("playing",()=>{if(K.auto)document.querySelector(".kstage")?.classList.add("talking")});
+kAudio.addEventListener("pause",()=>document.querySelector(".kstage")?.classList.remove("talking"));
+kAudio.addEventListener("timeupdate",()=>{
+  const w=document.querySelectorAll(".kvideo .kcap span");if(!w.length||!kAudio.duration)return;
+  const n=Math.ceil(kAudio.currentTime/kAudio.duration*w.length);
+  w.forEach((x,i)=>x.classList.toggle("said",i<n));
+});
+kAudio.addEventListener("ended",kSceneDone);
+function kSceneDone(){
+  if(!K.auto)return;
+  const [d,id]=K.key.split("~"),s=kStories(d).find(x=>x.id===id);
+  K.step++;
+  if(!s||K.step>=s.scenes.length)K.auto=false;
+  render();if(K.auto)kSpeak();
+}
+function kStop(){kAudio.pause();document.querySelector(".kstage")?.classList.remove("talking");window.speechSynthesis?.cancel()}
+function kDeviceVoice(c){
+  if(!window.speechSynthesis)return;
+  const u=new SpeechSynthesisUtterance((c.say||c.text).replace(/\[[a-z ]+\]/gi,""));u.lang="hi-IN";u.pitch=.7;
+  const hi=speechSynthesis.getVoices().filter(x=>/^hi/i.test(x.lang)),v=hi.find(x=>/madhur|hemant|\bmale/i.test(x.name))||hi[0];
+  if(v)u.voice=v;
+  u.onstart=()=>{if(K.auto)document.querySelector(".kstage")?.classList.add("talking")};
+  u.onend=()=>{if(K.auto)kSceneDone()};
+  speechSynthesis.speak(u);
+}
 function kSpeak(){
   kStop();
-  if(!K.talk||!window.speechSynthesis)return;
+  if(!K.talk&&!K.auto)return;
   const [d,id]=K.key.split("~"),s=kStories(d).find(x=>x.id===id),c=s?.scenes[K.step];
   if(!c)return;
-  const u=new SpeechSynthesisUtterance(c.say||c.text);u.lang="hi-IN";
-  const v=speechSynthesis.getVoices().find(x=>/^hi/i.test(x.lang));if(v)u.voice=v;
-  speechSynthesis.speak(u);
+  if(!c.audio){kDeviceVoice(c);return}
+  kAudio.src="data/"+c.audio;
+  kAudio.play().catch(e=>{if(e.name!=="AbortError"&&e.name!=="NotAllowedError")kDeviceVoice(c)});
 }
 document.addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   const x=t.dataset;
-  if(x.kgo){K.step=x.kgo==="restart"?0:Math.max(0,K.step+ +x.kgo);K.pick=null;render();kSpeak()}
+  if("kvideo" in x){
+    if(K.auto){K.auto=false;kStop()}else{K.auto=true;K.step=0;K.pick=null}
+    render();if(K.auto)kSpeak();
+  }
+  else if(x.kgo){K.auto=false;K.step=x.kgo==="restart"?0:Math.max(0,K.step+ +x.kgo);K.pick=null;render();kSpeak()}
   else if("ktalk" in x){K.talk=!K.talk;render();kSpeak()}
   else if(x.kpick){
     K.pick=+x.kpick;
@@ -155,4 +185,4 @@ document.addEventListener("click",e=>{
     else t.classList.add("wrong");
   }
 });
-window.addEventListener("hashchange",()=>{kStop();K.key=""});
+window.addEventListener("hashchange",()=>{K.auto=false;kStop();K.key=""});

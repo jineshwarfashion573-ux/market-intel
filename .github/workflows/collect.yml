@@ -27,6 +27,9 @@ jobs:
           if git fetch --depth=1 origin data; then git archive FETCH_HEAD | tar -x -C web/data; fi
       - name: Tests
         run: python -m unittest discover -s tests
+      - name: Voice for the stories (optional)
+        continue-on-error: true
+        run: pip install -q "edge-tts>=7,<8"
       - name: Collect
         run: python -m collector.run
         env:

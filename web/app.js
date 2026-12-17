@@ -287,7 +287,7 @@ async function readAppCode(){
   return files.join("\n");
 }
 function applyUpdate(){
-  if(!updateReady||location.hash.startsWith("#/kahani/")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||window.speechSynthesis?.speaking)return;
+  if(!updateReady||location.hash.startsWith("#/kahani/")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||window.speechSynthesis?.speaking||!kAudio.paused)return;
   location.reload();
 }
 async function checkUpdate(){
