@@ -278,5 +278,27 @@ async function notifyNew(){
 let timer;
 function schedule(){clearInterval(timer);timer=setInterval(async()=>{await refresh();await notifyNew();if(!/INPUT|SELECT/.test(document.activeElement?.tagName)&&!document.querySelector("details[open]"))render()},prefs.every*6e4)}
 window.addEventListener("hashchange",()=>{render();scrollTo(0,0)});
+
+// Self-update: when a new version of the app is published, open copies reload themselves at a quiet moment.
+let appCode=null,updateReady=false,lastCheck=0;
+async function readAppCode(){
+  const files=await Promise.all(["index.html","app.js","kahani.js","style.css","sw.js"].map(async f=>{
+    const r=await fetch(f+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;return r.text()}));
+  return files.join("\n");
+}
+function applyUpdate(){
+  if(!updateReady||location.hash.startsWith("#/kahani/")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||window.speechSynthesis?.speaking)return;
+  location.reload();
+}
+async function checkUpdate(){
+  if(document.hidden||Date.now()-lastCheck<6e4)return;
+  lastCheck=Date.now();
+  try{const c=await readAppCode();if(appCode===null)appCode=c;else if(c!==appCode)updateReady=true}catch{return}
+  applyUpdate();
+}
+checkUpdate();
+setInterval(()=>{checkUpdate();applyUpdate()},3e5);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkUpdate();applyUpdate()}});
+window.addEventListener("hashchange",applyUpdate);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 refresh().then(()=>{render();schedule()});
