@@ -36,4 +36,24 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
 .note{color:var(--dim);font-size:13.5px}
 .tv{min-height:126px}
+.krow{display:flex;gap:12px;align-items:center;margin-bottom:8px;border-left-width:1px;color:var(--fg)}
+.kplay{flex:0 0 40px;height:40px;border-radius:50%;background:#712B13;color:#FAEEDA;display:flex;align-items:center;justify-content:center}
+.kbanner{background:#FCE9C8;border-color:#E3C99A;color:#4A1B0C;margin-bottom:14px}
+.kstreak{margin:-6px 0 0}
+.kstage{max-width:420px;margin:auto;background:#FCE9C8;border-radius:16px;overflow:hidden}
+.kstage svg{display:block;width:100%;max-height:42vh;margin:auto}
+.kbar{display:flex;gap:4px;padding:10px 12px 6px}
+.kbar i{flex:1;height:4px;border-radius:2px;background:#E3C99A}.kbar i.on{background:#712B13}
+.ktext{background:#FFFDF7;color:#4A1B0C;padding:6px 16px 10px;min-height:140px;font-size:18px;line-height:1.5}
+.ktext p{margin:10px 0}
+.ktext .up{color:#27500A}.ktext .down{color:#A32D2D}
+.kopts{display:grid;gap:8px}
+.kopts button{text-align:left}
+.ktext button,.ktext .kbtn{background:#fff;color:#4A1B0C;border:1px solid #E3C99A}
+button.right,.ktext button.right{background:#C0DD97;color:#173404}
+button.wrong,.ktext button.wrong{background:#F7C1C1;color:#501313}
+.kbtn{display:inline-block;border-radius:6px;padding:8px 10px;font-size:16px}
+.kctl{display:flex;gap:8px;justify-content:center;margin:12px auto 0;max-width:420px}
+.kctl button{flex:1;min-height:48px}
+.kfoot{max-width:420px;margin:10px auto}
 @media(min-width:900px){body{padding:0 0 0 190px}nav{top:0;right:auto;width:190px;flex-direction:column;border:0;border-right:1px solid var(--line);padding-top:48px}nav a.on{box-shadow:inset 3px 0 var(--watch)}header{margin-left:0}}

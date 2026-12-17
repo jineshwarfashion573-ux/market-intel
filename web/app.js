@@ -1,5 +1,5 @@
 "use strict";
-const PAGES=[["dashboard","Dashboard"],["breaking","Breaking"],["india","Indian Markets"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["corporate","Announcements"],["briefing","Briefing"],["search","Search"],["settings","Settings"]];
+const PAGES=[["dashboard","Dashboard"],["kahani","Kahani"],["breaking","Breaking"],["india","Indian Markets"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["corporate","Announcements"],["briefing","Briefing"],["search","Search"],["settings","Settings"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
@@ -168,7 +168,7 @@ function settings(){
   const s=D.status;
   return sec("Appearance",`<div class="row"><button id="theme">Switch to ${prefs.theme==="dark"?"light":"dark"}</button><button id="tv">${prefs.widgets?"Turn off":"Turn on"} TradingView widgets</button></div>`)
   +sec("Notifications (while the app is open)",`<div class="card"><div class="row"><button id="notif">${prefs.notify?"Turn off":"Turn on"}</button><label>Check every <select id="every">${[5,15,30,60].map(n=>`<option ${prefs.every===n?"selected":""}>${n}</option>`).join("")}</select> min</label><label>Minimum score <input id="min" type="number" min="0" max="100" value="${prefs.min}" style="width:80px"></label></div>${chk("critical","Critical")}${chk("watchlist","Watchlist")}${chk("rbi","RBI")}${chk("policy","Government policy")}${chk("results","Major results")}${chk("global","Global events")}<p class="note">For alerts when the app is closed, set up the free ntfy option described in the README.</p></div>`)
-  +sec("Data health",`<div class="card">Last run: ${esc(when(s.last_run))}<br>Last successful collection: ${esc(when(s.last_success))}<br>AI: ${esc(s.ai||"—")}<br>Sources working: ${s.ok?.length??0} · failed: <span class="warn">${s.failed?.length??0}</span>
+  +sec("Data health",`<div class="card">Last run: ${esc(when(s.last_run))}<br>Last successful collection: ${esc(when(s.last_success))}<br>AI: ${esc(s.ai||"—")}<br>Market Kahani: ${esc(s.kahani||"—")}<br>Sources working: ${s.ok?.length??0} · failed: <span class="warn">${s.failed?.length??0}</span>
   <table>${(s.failed||[]).map(f=>`<tr><td class="warn">${esc(f.name)}</td><td class="note">${esc(f.error)}</td></tr>`).join("")}</table>
   <details><summary>Working sources</summary><table>${(s.ok||[]).map(f=>`<tr><td>${esc(f.name)}</td><td class="note">${f.entries} entries</td></tr>`).join("")}</table></details></div>`)
   +sec("About",`<p class="note">News belongs to its publishers; this app shows headlines, short feed snippets and links. Impact, sectors, stocks and scores are automated estimates and can be wrong. Not investment advice.</p>`);
@@ -184,6 +184,7 @@ function view(page,arg){
       if(arg)return `<a href="#/sectors">← All sectors</a>`+sec(`${esc(arg)} stocks (${inSector(arg).length})`,`<div class="card">${stockLinks(inSector(arg))||"No companies listed for this sector."}</div>`)+sec(esc(arg)+" news",cards(all[arg]||[]));
       return sec("Balance of potential impact in recent news (not price performance)",`<div class="tiles">${Object.entries(all).sort((a,b)=>b[1].length-a[1].length).map(([s,a])=>{const p=a.filter(i=>i.impact==="Positive").length,n=a.filter(i=>i.impact==="Negative").length;return `<a class="tile" href="#/sectors/${encodeURIComponent(s)}"><b>${esc(s)}</b><br><span class="up">${p} positive</span> · <span class="down">${n} negative</span><br><small>${a.length} stories</small></a>`}).join("")||'<p class="note">No sector news yet.</p>'}</div>`)+sec("End-of-day sector performance",movers())}
     case "watchlist":return companyFinder()+`<div class="row">${watch.map(s=>`<span class="tag"><a href="#/stock/${encodeURIComponent(s)}">${esc(s)}</a> <button data-rm="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`).join("")||'<span class="note">Add stocks to highlight their news.</span>'}</div>`+sec("News for your stocks",cards(newest(D.latest.filter(watched))));
+    case "kahani":return kahaniView(arg);
     case "stock":return stockPage(arg);
     case "corporate":return sec("Corporate announcements and filings",cards(newest(D.latest.filter(i=>has(i,"Corporate Announcements","Company Results and Earnings"))),80));
     case "briefing":return briefing(arg||phase());
@@ -195,7 +196,7 @@ function view(page,arg){
       const tab=(k,l)=>`<button data-order="${k}" class="${k===by?"sel":""}">${l}</button>`;
       const today=new Date().toLocaleDateString("en-IN",{...IST,weekday:"long",day:"numeric",month:"long"});
       const avail=["Nifty 50","Sensex","Bank Nifty","India VIX","GIFT Nifty","USD/INR","Gold","Crude Oil (Brent)"].filter(n=>D.quotes[n]);
-      return `<h1>${esc(today)}</h1><div class="row">${tab("morning","☀ Morning read")}${tab("latest","Latest")}${tab("important","Most important")}</div>`
+      return `<h1>${esc(today)}</h1>${kahaniBanner()}<div class="row">${tab("morning","☀ Morning read")}${tab("latest","Latest")}${tab("important","Most important")}</div>`
       +cards(list,40,"No news yet. The first collection run has not happened.")
       +sec("Markets",avail.length?tiles(avail):`<p class="note">No free price source is switched on (see Settings).</p>`)+widgetBox()+sec("Coming up",calendar());}
   }
@@ -239,7 +240,7 @@ document.addEventListener("change",e=>{
 async function load(f,d){try{const r=await fetch("data/"+f,{cache:"no-cache"});return r.ok?await r.json():d}catch{return d}}
 async function refresh(){
   const keys=["latest","quotes","market","status","summary","companies","events","index"];
-  const got=await Promise.all(keys.map(k=>load(k+".json",D[k])));
+  const [got]=await Promise.all([Promise.all(keys.map(k=>load(k+".json",D[k]))),kahaniLoad()]);
   keys.forEach((k,i)=>D[k]=got[i]);
 }
 async function reloadNews(t){

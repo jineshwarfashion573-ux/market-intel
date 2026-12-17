@@ -64,3 +64,13 @@ the chance of a price rise. Not investment advice.
 Sources: `config/sources.json` (set `enabled` false to drop one). Companies: `config/companies.csv`.
 Scheduled events (RBI, Fed): `config/events.json`, update when new calendars are published.
 History: `web/data/archive/`, one file per day, kept 365 days. Tests: `python -m unittest discover -s tests`.
+
+## Market Kahani (daily stories)
+
+Once a morning (after 6am IST) the collector asks Google Gemini to turn the top news into five short Hinglish stories with a quiz. It is off until a free Gemini key is added:
+
+1. Create a key at https://aistudio.google.com/apikey
+2. In this GitHub repository: Settings → Secrets and variables → Actions → New repository secret. Name `GEMINI_API_KEY`, value the key.
+3. Actions → Collect and publish → Run workflow.
+
+Settings → Data health in the app shows whether the stories were written. The model can be changed with the repository variable `GEMINI_MODEL`. The "guess the market" game uses NSE's public end-of-day index file and needs no key. Streaks and guesses are stored on each phone.

@@ -148,5 +148,47 @@ class Units(unittest.TestCase):
         finally:
             del os.environ["LLM_BASE_URL"], os.environ["LLM_MODEL"]
 
+class KahaniTest(unittest.TestCase):
+    def setUp(self):
+        from collector import kahani
+        self.k = kahani
+        self.now = run.datetime(2026, 12, 17, 2, 0, tzinfo=run.timezone.utc)      # 07:30 IST
+        self.items = [{"id": f"s{n}", "title": f"Story {n}", "summary": "", "url": f"https://x.example/{n}", "score": 80,
+                       "published": None, "routine": False, "_when": self.now, "stocks": [{"symbol": "TCS", "basis": "named"}],
+                       "sources": [{"id": "et", "name": "ET"}]} for n in range(5)]
+
+    def story(self, sid, **kw):
+        return {"id": sid, "title": "T", "scenes": [{"text": "a"}] * 3,
+                "quiz": {"q": "?", "options": ["a", "b", "c"], "answer": 1}, **kw}
+
+    def test_validate(self):
+        by_id = {i["id"]: i for i in self.items}
+        bad_quiz = self.story("s1", quiz={"q": "?", "options": ["a", "b", "c"], "answer": 7})
+        out = self.k.validate({"stories": [self.story("s0", url="https://evil.example"), self.story("invented"), bad_quiz, "junk"]}, by_id)
+        self.assertEqual([s["id"] for s in out], ["s0"])
+        self.assertEqual(out[0]["url"], "https://x.example/0")
+        self.assertEqual(out[0]["symbols"], ["TCS"])
+
+    def test_writes_once_a_day(self):
+        from unittest import mock
+        reply = {"stories": [self.story(f"s{n}") for n in range(5)]}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+             mock.patch.object(self.k, "call", return_value=reply) as call:
+            self.assertIn("5 stories", self.k.write_stories(Path(d), self.items, self.now))
+            self.assertIn("ready", self.k.write_stories(Path(d), self.items, self.now))
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(json.loads(Path(d, "index.json").read_text()), ["2026-12-17"])
+
+    def test_off_without_key_and_stops_retrying(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
+                self.assertIn("off", self.k.write_stories(Path(d), self.items, self.now))
+            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
+                 mock.patch.object(self.k, "call", side_effect=OSError("boom")) as call:
+                for _ in range(10):
+                    self.k.write_stories(Path(d), self.items, self.now)
+                self.assertEqual(call.call_count, self.k.MAX_TRIES * len(self.k.MODELS))
+
 if __name__ == "__main__":
     unittest.main()
