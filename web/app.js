@@ -1,10 +1,10 @@
 "use strict";
-const PAGES=[["dashboard","Dashboard"],["kahani","Kahani"],["breaking","Breaking"],["india","Indian Markets"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["corporate","Announcements"],["briefing","Briefing"],["search","Search"],["settings","Settings"]];
+const PAGES=[["dashboard","Latest"],["breaking","Yesterday & Breaking"],["briefing","Briefing"],["corporate","Announcements"],["india","Indian Market"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["search","Search"],["settings","Settings"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[]};
+let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[]};
 let watch=store.get("watch",[]);
 let prefs=store.get("prefs",{theme:"light",look:3,widgets:false,notify:false,every:15,min:65,kinds:["critical","watchlist","rbi","policy","results","global"],quiet:false});
 if(prefs.look!==3){if(prefs.look!==2)prefs.theme="light";prefs.look=3;delete prefs.order;store.set("prefs",prefs)}
@@ -41,7 +41,60 @@ function stamp(i){
   const ago=m<1?"just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)+" days ago";
   return `<div class="time">🕒 ${esc(date)}, ${esc(d.toLocaleTimeString("en-IN",{...IST,hour:"numeric",minute:"2-digit"}))} · ${ago}${i.published&&!i.date_is_seen?"":" (time we found it)"}</div>`;
 }
+// Where a named stock stands now, how it moved since the news, and what any estimate is based on.
+const rs=n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+function sinceNews(i,p){
+  const t=itemTime(i);if(!t||!p.closes?.length)return "";
+  const d=new Date(t),day=istDay(d),ist=new Date(d.toLocaleString("en-US",IST)),closed=ist.getHours()*60+ist.getMinutes()>=930;
+  const before=p.closes.filter(c=>c[0]<day||(closed&&c[0]===day)),base=before[before.length-1];
+  if(!base)return "";
+  if(p.closes[p.closes.length-1][0]<=base[0])return "Since this news: the market has not traded yet.";
+  return `Since this news: ${pct((p.price/base[1]-1)*100)} (was ${rs(base[1])})`;
+}
+function radar(i){
+  const b=D.brief[i.id]||{},rows=[];
+  for(const s of i.stocks.filter(s=>s.basis==="named").slice(0,3)){
+    const p=D.radar.stocks?.[s.symbol];if(!p)continue;
+    const l=[`<b>${esc(s.name)}</b> ${rs(p.price)}${p.day!=null?` ${pct(p.day)} today`:""} <span class="note">as of ${esc(when(p.at))}</span>`],since=sinceNews(i,p);
+    if(since)l.push(since);
+    if(p.high&&p.low)l.push(`1-year range ${rs(p.low)} to ${rs(p.high)}. ${p.high>p.price*1.005?`It would have to rise <b>${((p.high/p.price-1)*100).toFixed(1)}%</b> to get back to its 1-year high.`:"It is at its 1-year high."}`);
+    if(b.target&&b.target_for===s.symbol)l.push(`Target quoted in this news: <b>${rs(b.target)}</b>${b.target_by?" by "+esc(b.target_by):""}, ${pct((b.target/p.price-1)*100)} from today's price.`);
+    rows.push(`<div class="rstock">${l.join("<br>")}</div>`);
+  }
+  const why=(b.why?`<p><b>Why this is being said:</b> ${esc(b.why)}</p>`:"")+(b.basis?`<p><b>What the estimate is based on:</b> ${esc(b.basis)}</p>`:"");
+  if(!rows.length&&!why)return "";
+  return `<div class="radar">${rows.length?`<div class="rtitle">📡 Stock radar</div>${rows.join("")}`:""}${why}</div>`;
+}
+
+// Listen: plays the Hinglish recording when there is one, otherwise the phone reads the headline.
+const player=new Audio(),L={queue:[],id:null};
+player.addEventListener("ended",()=>playNext());
+function paintListen(){
+  document.querySelectorAll("[data-listen]").forEach(b=>{const on=b.dataset.listen===L.id;b.classList.toggle("sel",on);b.textContent=on?"⏹ Stop":D.brief[b.dataset.listen]?.audio?"🔊 Listen in Hinglish":"🔊 Listen"});
+  const all=$("#listenAll");if(all){all.classList.toggle("sel",!!L.id);all.textContent=L.id?"⏹ Stop listening":"🎧 Listen to all the news"}
+}
+function stopListen(){L.queue=[];L.id=null;player.pause();window.speechSynthesis?.cancel();paintListen()}
+function speak(i){
+  if(!window.speechSynthesis){playNext();return}
+  const u=new SpeechSynthesisUtterance([i.ai_headline||i.title,i.summary].filter(Boolean).join(". ").slice(0,600));
+  u.lang="en-IN";const v=speechSynthesis.getVoices().find(x=>/en[-_]IN/i.test(x.lang));if(v)u.voice=v;
+  u.onend=()=>{if(L.id===i.id&&L.utter===u)playNext()};
+  L.utter=u;speechSynthesis.speak(u);
+}
+function playNext(){
+  const i=L.queue.shift();
+  player.pause();window.speechSynthesis?.cancel();L.utter=null;
+  L.id=i?i.id:null;paintListen();
+  if(!i)return;
+  document.querySelector(`[data-listen="${CSS.escape(i.id)}"]`)?.closest(".card")?.scrollIntoView({block:"nearest"});
+  const clip=D.brief[i.id]?.audio;
+  if(!clip){speak(i);return}
+  player.src="data/"+clip;
+  player.play().catch(e=>{if(e.name!=="AbortError"&&L.id===i.id)speak(i)});
+}
+let shown=[];
 function card(i){
+  shown.push(i);
   const cls=i.impact, srcs=i.sources.map(s=>`<li><a href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> · ${esc(when(s.published))}<br><span class="note">${esc(s.title)}</span></li>`).join("");
   const stocks=i.stocks.map(s=>{const m=D.market.moves?.[s.symbol];
     return `<li><a href="#/stock/${encodeURIComponent(s.symbol)}">${esc(s.name)} (${esc(s.symbol)})</a> <span class="tag">${s.basis==="named"?"named":"sector exposure"}</span> ${esc(s.why)}${m?` <span class="note">Observed close ${esc(D.market.as_of)}: ${pct(m.change_pct)} (not necessarily caused by this)</span>`:""}</li>`}).join("");
@@ -53,6 +106,8 @@ function card(i){
   <div class="meta">${esc(i.sources[0].name)} · ${i.date_is_seen?"first indexed ":"published "}${esc(when(i.published))} · collected ${esc(when(i.collected))}${i.publishers>1?` · ${i.publishers} publishers`:""}</div>
   ${(i.flags||[]).map(f=>`<div class="warn">⚠ ${esc(f)}</div>`).join("")}
   <div>${i.sectors.map(s=>`<span class="tag">${esc(s)}</span>`).join("")}</div>
+  ${radar(i)}
+  <div class="lrow"><button data-listen="${esc(i.id)}">🔊 Listen</button></div>
   ${impactList(i)}
   <details><summary>Analysis and sources ${i.analysis_by==="ai"?"· AI-generated":"· automatic rules"}</summary>
   <p><b>What happened:</b> ${esc(i.what)}</p><p><b>Why it matters:</b> ${esc(i.why)}</p>
@@ -161,6 +216,7 @@ function results(){
   const {hit,maybe}=findCompanies(q);
   const more=t=>`<a class="tag" href="https://news.google.com/search?q=${encodeURIComponent(t+" share")}&hl=en-IN&gl=IN&ceid=IN:en" target="_blank" rel="noopener noreferrer">More news on Google News ↗</a>`;
   if(hit){
+    setTimeout(paintListen);
     const mine=newest(pool.filter(i=>about(i,hit)));
     const rel=hit.sector?newest(main(pool.filter(i=>i.sectors.includes(hit.sector)&&!mine.includes(i)))):[];
     $("#results").innerHTML=`<div class="card"><b>${esc(hit.name)}</b> (${esc(hit.symbol)})${hit.sector?" · "+esc(hit.sector):""}<br><a class="tag" href="#/stock/${encodeURIComponent(hit.symbol)}">Open stock page</a>${more(hit.name)}</div>`
@@ -169,6 +225,7 @@ function results(){
     return;
   }
   const a=pool.filter(i=>!q||(i.title+" "+i.summary+" "+i.stocks.map(s=>s.symbol+" "+s.name).join(" ")).toLowerCase().includes(q));
+  setTimeout(paintListen);
   $("#results").innerHTML=(maybe.length?`<p><b>Did you mean</b><br>${maybe.map(c=>`<button data-pick="${esc(c.symbol)}">${esc(c.name)}</button>`).join(" ")}</p>`:"")
   +(q?`<p>${more(F.fq.trim())}</p>`:"")+`<p class="note">${a.length} results</p>`+cards([...a].sort((x,y)=>y.score-x.score));
 }
@@ -177,35 +234,34 @@ function settings(){
   const s=D.status;
   return sec("Appearance",`<div class="row"><button id="theme">Switch to ${prefs.theme==="dark"?"light":"dark"}</button><button id="tv">${prefs.widgets?"Turn off":"Turn on"} TradingView widgets</button></div>`)
   +sec("Notifications (while the app is open)",`<div class="card"><div class="row"><button id="notif">${prefs.notify?"Turn off":"Turn on"}</button><label>Check every <select id="every">${[5,15,30,60].map(n=>`<option ${prefs.every===n?"selected":""}>${n}</option>`).join("")}</select> min</label><label>Minimum score <input id="min" type="number" min="0" max="100" value="${prefs.min}" style="width:80px"></label></div>${chk("critical","Critical")}${chk("watchlist","Watchlist")}${chk("rbi","RBI")}${chk("policy","Government policy")}${chk("results","Major results")}${chk("global","Global events")}<p class="note">For alerts when the app is closed, set up the free ntfy option described in the README.</p></div>`)
-  +sec("Data health",`<div class="card">Last run: ${esc(when(s.last_run))}<br>Last successful collection: ${esc(when(s.last_success))}<br>AI: ${esc(s.ai||"—")}<br>Market Kahani: ${esc(s.kahani||"—")}<br>Sources working: ${s.ok?.length??0} · failed: <span class="warn">${s.failed?.length??0}</span>
+  +sec("Data health",`<div class="card">Last run: ${esc(when(s.last_run))}<br>Last successful collection: ${esc(when(s.last_success))}<br>AI: ${esc(s.ai||"—")}<br>Listen and stock radar: ${esc(s.brief||"—")}<br>Sources working: ${s.ok?.length??0} · failed: <span class="warn">${s.failed?.length??0}</span>
   <table>${(s.failed||[]).map(f=>`<tr><td class="warn">${esc(f.name)}</td><td class="note">${esc(f.error)}</td></tr>`).join("")}</table>
   <details><summary>Working sources</summary><table>${(s.ok||[]).map(f=>`<tr><td>${esc(f.name)}</td><td class="note">${f.entries} entries</td></tr>`).join("")}</table></details></div>`)
   +sec("About",`<p class="note">News belongs to its publishers; this app shows headlines, short feed snippets and links. Impact, sectors, stocks and scores are automated estimates and can be wrong. Not investment advice.</p>`);
 }
 
+const listenAll=`<div class="row"><button id="listenAll">🎧 Listen to all the news</button></div>`;
 function view(page,arg){
   const L=main(D.latest), byTime=newest(L);
   switch(page){
-    case "breaking":return sec("Latest important developments",cards(byTime.filter(i=>i.score>=55)));
-    case "india":return tiles(["Nifty 50","Sensex","Bank Nifty","India VIX"])+sec("Indian markets and economy",cards(L.filter(i=>!has(i,...GLOBAL))));
-    case "global":return tiles(["S&P 500","Dow Jones","Nasdaq","Nikkei 225"])+sec("Global developments",cards(L.filter(i=>has(i,...GLOBAL))));
+    case "breaking":{const now=arg==="now",t=(k,l)=>`<a href="#/breaking/${k}"><button class="${(k==="now")===now?"sel":""}">${l}</button></a>`;
+      return `<div class="row">${t("yesterday","Yesterday's news")}${t("now","Breaking news")}</div>`+listenAll
+      +(now?sec("Breaking news",cards(byTime.filter(i=>i.score>=55))):sec("Yesterday's news",cards(newest(main(D.yday.length?D.yday:D.latest.filter(i=>istDay(itemTime(i))===istDay(Date.now()-864e5)))).filter(i=>!/^(nse|bse)-/.test(i.sources[0].id)),60,"No news stored for yesterday.")))}
+    case "india":return tiles(["Nifty 50","Sensex","Bank Nifty","India VIX"])+listenAll+sec("Indian markets and economy",cards(byTime.filter(i=>!has(i,...GLOBAL))));
+    case "global":return tiles(["S&P 500","Dow Jones","Nasdaq","Nikkei 225"])+listenAll+sec("Global developments",cards(byTime.filter(i=>has(i,...GLOBAL))));
     case "sectors":{const all={};L.forEach(i=>i.sectors.forEach(s=>(all[s]??=[]).push(i)));
       if(arg)return `<a href="#/sectors">← All sectors</a>`+sec(`${esc(arg)} stocks (${inSector(arg).length})`,`<div class="card">${stockLinks(inSector(arg))||"No companies listed for this sector."}</div>`)+sec(esc(arg)+" news",cards(all[arg]||[]));
       return sec("Balance of potential impact in recent news (not price performance)",`<div class="tiles">${Object.entries(all).sort((a,b)=>b[1].length-a[1].length).map(([s,a])=>{const p=a.filter(i=>i.impact==="Positive").length,n=a.filter(i=>i.impact==="Negative").length;return `<a class="tile" href="#/sectors/${encodeURIComponent(s)}"><b>${esc(s)}</b><br><span class="up">${p} positive</span> · <span class="down">${n} negative</span><br><small>${a.length} stories</small></a>`}).join("")||'<p class="note">No sector news yet.</p>'}</div>`)+sec("End-of-day sector performance",movers())}
     case "watchlist":return companyFinder()+`<div class="row">${watch.map(s=>`<span class="tag"><a href="#/stock/${encodeURIComponent(s)}">${esc(s)}</a> <button data-rm="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`).join("")||'<span class="note">Add stocks to highlight their news.</span>'}</div>`+sec("News for your stocks",cards(newest(D.latest.filter(watched))));
-    case "kahani":return kahaniView(arg);
     case "stock":return stockPage(arg);
     case "corporate":return sec("Corporate announcements and filings",cards(newest(D.latest.filter(i=>has(i,"Corporate Announcements","Company Results and Earnings"))),80));
     case "briefing":return briefing(arg||phase());
     case "search":return searchPage();
     case "settings":return settings();
-    default:{const by=prefs.order||"latest";
-      const news=L.filter(i=>!i.sources[0].id.startsWith("nse-")&&!i.sources[0].id.startsWith("bse-")&&Date.now()-new Date(itemTime(i))<864e5);
-      const list=by==="latest"?newest(L.filter(i=>!/^(nse|bse)-/.test(i.sources[0].id))):by==="morning"&&news.length?news.sort((x,y)=>!!y.image-!!x.image||y.score-x.score):L;
-      const tab=(k,l)=>`<button data-order="${k}" class="${k===by?"sel":""}">${l}</button>`;
+    default:{const list=byTime.filter(i=>!/^(nse|bse)-/.test(i.sources[0].id));
       const today=new Date().toLocaleDateString("en-IN",{...IST,weekday:"long",day:"numeric",month:"long"});
       const avail=["Nifty 50","Sensex","Bank Nifty","India VIX","GIFT Nifty","USD/INR","Gold","Crude Oil (Brent)"].filter(n=>D.quotes[n]);
-      return `<h1>${esc(today)}</h1>${kahaniBanner()}<div class="row">${tab("latest","🕒 Latest")}${tab("morning","☀ Morning read")}${tab("important","Most important")}</div>`
+      return `<h1>${esc(today)}</h1>${listenAll}`
       +cards(list,40,"No news yet. The first collection run has not happened.")
       +sec("Markets",avail.length?tiles(avail):`<p class="note">No free price source is switched on (see Settings).</p>`)+widgetBox()+sec("Coming up",calendar());}
   }
@@ -214,21 +270,23 @@ function render(){
   const [,hashPage,raw]=location.hash.split("/"),page=hashPage||"dashboard"; let arg;try{arg=raw&&decodeURIComponent(raw)}catch{}
   document.documentElement.dataset.theme=prefs.theme;
   $("#nav").innerHTML=PAGES.map(([k,l])=>`<a href="#/${k}" class="${k===page?"on":""}">${l}</a>`).join("");
-  $("#view").innerHTML=view(page,arg); mountWidgets();
+  shown=[];$("#view").innerHTML=view(page,arg); mountWidgets();
   if(page==="search"){results();
     ["fq","fd","fc","fs","fi","fl"].forEach(id=>$("#"+id).addEventListener(id==="fq"?"input":"change",async e=>{F[id]=e.target.value;store.set("filters",F);if(id==="fd")D.dayItems=e.target.value&&D.index.includes(e.target.value)?await load("archive/"+e.target.value+".json",[]):[];results()}));
     if(F.fd&&!D.dayItems&&D.index.includes(F.fd))load("archive/"+F.fd+".json",[]).then(a=>{D.dayItems=a;results()});}
   const s=D.status.last_success, stale=s&&Date.now()-new Date(s)>36e5*2;
+  paintListen();
   $("#fresh").innerHTML=s?`<span class="${stale?"warn":""}">${stale?"STALE · ":""}Updated ${esc(when(s))}</span>${D.status.failed?.length?`<br>${D.status.failed.length} sources failed`:""}`:"No collection run yet";
 }
 document.addEventListener("error",e=>{if(e.target.classList?.contains("pic"))e.target.remove()},true);
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button"); if(!t)return;
   if(t.id==="reload"){reloadNews(t);return}
+  if(t.dataset.listen){const id=t.dataset.listen,i=shown.find(x=>x.id===id);if(L.id===id)stopListen();else if(i){L.queue=[i];playNext()}return}
+  if(t.id==="listenAll"){if(L.id)stopListen();else{L.queue=shown.slice(0,40);playNext()}return}
   const save=()=>{store.set("watch",watch);store.set("prefs",prefs)};
   if(t.dataset.pick){F.fq=t.dataset.pick;store.set("filters",F);$("#fq").value=F.fq;results();return}
-  if(t.dataset.order)prefs.order=t.dataset.order;
-  else if(t.id==="star"){const s=t.dataset.s;watch=watch.includes(s)?watch.filter(x=>x!==s):[...watch,s]}
+  if(t.id==="star"){const s=t.dataset.s;watch=watch.includes(s)?watch.filter(x=>x!==s):[...watch,s]}
   else if(t.dataset.rm)watch=watch.filter(x=>x!==t.dataset.rm);
   else if(t.id==="go"){const v=$("#find").value.trim().toLowerCase();const c=D.companies.find(c=>c.symbol.toLowerCase()===v)||D.companies.find(c=>v&&c.name.toLowerCase().includes(v));if(c)location.hash="#/stock/"+encodeURIComponent(c.symbol);else alert("Company not found in the list.");return}
   else if(t.id==="hist"){t.textContent="Loading…";D.history=(await Promise.all(D.index.slice(-30).map(d=>load("archive/"+d+".json",[])))).flat();F.fd="";D.dayItems=null}
@@ -248,8 +306,9 @@ document.addEventListener("change",e=>{
 
 async function load(f,d){try{const r=await fetch("data/"+f,{cache:"no-cache"});return r.ok?await r.json():d}catch{return d}}
 async function refresh(){
-  const keys=["latest","quotes","market","status","summary","companies","events","index"];
-  const [got]=await Promise.all([Promise.all(keys.map(k=>load(k+".json",D[k]))),kahaniLoad()]);
+  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar"];
+  const [got,yday]=await Promise.all([Promise.all(keys.map(k=>load(k+".json",D[k]))),load(`archive/${istDay(Date.now()-864e5)}.json`,D.yday)]);
+  D.yday=yday;
   keys.forEach((k,i)=>D[k]=got[i]);
 }
 async function reloadNews(t){
@@ -276,18 +335,18 @@ async function notifyNew(){
   store.set("seen",D.latest.map(i=>i.id));
 }
 let timer;
-function schedule(){clearInterval(timer);timer=setInterval(async()=>{await refresh();await notifyNew();if(!/INPUT|SELECT/.test(document.activeElement?.tagName)&&!document.querySelector("details[open]"))render()},prefs.every*6e4)}
-window.addEventListener("hashchange",()=>{render();scrollTo(0,0)});
+function schedule(){clearInterval(timer);timer=setInterval(async()=>{await refresh();await notifyNew();if(!L.id&&!/INPUT|SELECT/.test(document.activeElement?.tagName)&&!document.querySelector("details[open]"))render()},prefs.every*6e4)}
+window.addEventListener("hashchange",()=>{stopListen();render();scrollTo(0,0)});
 
 // Self-update: when a new version of the app is published, open copies reload themselves at a quiet moment.
 let appCode=null,updateReady=false,lastCheck=0;
 async function readAppCode(){
-  const files=await Promise.all(["index.html","app.js","kahani.js","style.css","sw.js"].map(async f=>{
+  const files=await Promise.all(["index.html","app.js","style.css","sw.js"].map(async f=>{
     const r=await fetch(f+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;return r.text()}));
   return files.join("\n");
 }
 function applyUpdate(){
-  if(!updateReady||location.hash.startsWith("#/kahani/")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||window.speechSynthesis?.speaking||!kAudio.paused)return;
+  if(!updateReady||L.id||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
   location.reload();
 }
 async function checkUpdate(){

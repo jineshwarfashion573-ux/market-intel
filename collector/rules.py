@@ -39,6 +39,12 @@ ECONOMIC = R(r"market|econom\w+|tax|tariff|budget|rate|invest\w*|stock|share|com
 RUMOUR = R(r"rumou?rs?|sources? (?:say|said)|according to sources|reportedly|may |might |could |likely to|in talks|mulls?|considering|speculat\w+|unconfirmed|buzz")
 ROUTINE = R(r"trading window|declaration of nav|net asset value|loss of share certificate|duplicate share|newspaper publication|certificate under|investor meet|analysts?.{0,20}meet|copy of newspaper")
 
+TIPS = R(r"""(?:stocks?|shares?|picks?|ideas?|bets?) (?:to|you (?:can|should)) (?:buy|sell|add|bet on|accumulate|invest in|trade)|buy or sell|buy,? sell,? or hold|(?:should|would) you (?:buy|sell|invest|subscribe)|(?:top|best|hot) (?:\w+ ){0,2}(?:picks?|bets?|stocks? for)|stock (?:picks?|recommendations?|tips?|ideas?)|trading (?:ideas?|calls?|picks?)|technical (?:picks?|calls?)|multibaggers? (?:picks?|stocks? (?:to|for))|(?:buy|sell|accumulate|add|reduce|hold) [^;:]{2,60}[;,:] target|(?:recommends?|suggests?) (?:buying|selling|to buy|to sell|a buy)|up to \d+% upside|\d+% upside""")
+
+def is_tip(title):
+    """Articles that tell the reader what to buy or sell."""
+    return bool(TIPS.search(title))
+
 # (name, pattern, impact, base points 0-35, horizon, why, {sector: direction}, [(symbol, direction)])
 EVENTS = [
  ("rate_cut", R(r"(?:repo|policy|interest) rates?.{0,30}(?:cut|reduc\w+|lower\w*)|(?:cuts?|reduces?|lowers?) .{0,20}(?:repo|policy|interest) rates?"), "Positive", 34, "Medium term",

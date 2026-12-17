@@ -1,10 +1,10 @@
 """One collection cycle: python -m collector.run"""
-import json, os, sys, time
+import json, os, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
-from . import ai, dedupe, fetch, kahani, notify, parse, quotes, rules
+from . import ai, brief, dedupe, fetch, notify, parse, quotes, rules
 
 ROOT = Path(__file__).resolve().parent.parent
 KEEP_DAYS = int(os.getenv("KEEP_DAYS", "365"))
@@ -140,6 +140,8 @@ def run(data_dir=None, cache_dir=None, now=None, results=None):
 
     stored = [i for n in range(5) for i in load(data / "archive" / f"{(now.astimezone(parse.IST).date() - timedelta(days=n)).isoformat()}.json", [])]
     items, new = build(results, stored, matcher, {s["id"]: s for s in sources}, now)
+    items = [i for i in items if not rules.is_tip(i["title"])]
+    new = [i for i in new if not rules.is_tip(i["title"])]
     ai_status = ai.enrich([i for i in items if now - i["_when"] < timedelta(hours=36)], matcher)
 
     recent_day = [i for i in items if now - i["_when"] < timedelta(hours=24) and not i["routine"]]
@@ -170,18 +172,19 @@ def run(data_dir=None, cache_dir=None, now=None, results=None):
     save(data / "market.json", market)
     save(data / "companies.json", [{"symbol": c["symbol"], "name": c["name"], "sector": c["sector"], "aliases": c["aliases"]} for c in companies])
     save(data / "events.json", load(ROOT / "config" / "events.json", []))
-    story_status = kahani.update(data, items, now) if live else "skipped"
+    shutil.rmtree(data / "kahani", ignore_errors=True)      # the stories feature was removed
+    brief_status = brief.update(data, items, now) if live else "skipped"
     notified = notify.push([i for i in new if now - i["_when"] < timedelta(hours=6)])
     prev = load(data / "status.json", {})
     status = {"last_run": now.isoformat(), "last_success": now.isoformat() if ok else prev.get("last_success"),
-              "ok": ok, "failed": failures, "new_items": len(new), "ai": ai_status, "kahani": story_status, "push": notified,
+              "ok": ok, "failed": failures, "new_items": len(new), "ai": ai_status, "brief": brief_status, "push": notified,
               "history": ([{"at": now.isoformat(), "failed": [f["id"] for f in failures]}] + prev.get("history", []))[:96]}
     save(data / "status.json", status)
     return status
 
 if __name__ == "__main__":
     s = run()
-    print(f"sources ok={len(s['ok'])} failed={len(s['failed'])} new={s['new_items']} ai={s['ai']} kahani={s['kahani']} push={s['push']}")
+    print(f"sources ok={len(s['ok'])} failed={len(s['failed'])} new={s['new_items']} ai={s['ai']} brief={s['brief']} push={s['push']}")
     for f in s["failed"]:
         print("  FAILED", f["name"], "-", f["error"])
     sys.exit(0)        # partial failure is normal; it is recorded in status.json

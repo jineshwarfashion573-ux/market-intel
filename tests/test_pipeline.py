@@ -148,76 +148,58 @@ class Units(unittest.TestCase):
         finally:
             del os.environ["LLM_BASE_URL"], os.environ["LLM_MODEL"]
 
-class KahaniTest(unittest.TestCase):
-    def setUp(self):
-        from collector import kahani
-        self.k = kahani
-        self.now = run.datetime(2026, 12, 17, 2, 0, tzinfo=run.timezone.utc)      # 07:30 IST
-        self.items = [{"id": f"s{n}", "title": f"Story {n}", "summary": "", "url": f"https://x.example/{n}", "score": 80,
-                       "published": None, "routine": False, "_when": self.now, "stocks": [{"symbol": "TCS", "basis": "named"}],
-                       "sources": [{"id": "et", "name": "ET"}]} for n in range(5)]
+class BriefTest(unittest.TestCase):
+    def item(self, title="Infosys wins deal, brokerage sees target of 1800"):
+        from datetime import datetime, timezone
+        return {"id": "a1", "title": title, "summary": "Brokerage X expects growth from a $2 billion contract.",
+                "sources": [{"id": "et", "title": title}], "stocks": [{"symbol": "INFY", "basis": "named"}],
+                "_when": datetime.now(timezone.utc)}
 
-    def story(self, sid, **kw):
-        return {"id": sid, "title": "T", "scenes": [{"text": "a"}] * 3,
-                "quiz": {"q": "?", "options": ["a", "b", "c"], "answer": 1}, **kw}
+    def test_tip_articles_are_recognised(self):
+        from collector.rules import is_tip
+        for t in ["5 stocks to buy today", "Buy or sell: Sumeet Bagadia picks three", "Should you buy Zomato after results?",
+                  "Buy Tata Motors; target of Rs 900: Motilal Oswal", "Top stock picks for 2027", "This PSU stock has 35% upside"]:
+            self.assertTrue(is_tip(t), t)
+        for t in ["RBI keeps repo rate unchanged", "Infosys Q3 profit rises 8%", "FIIs sell shares worth Rs 3,000 crore",
+                  "Reliance to buy 40% stake in solar firm", "Sensex falls 600 points as crude jumps", "Tata Motors to sell stake in arm"]:
+            self.assertFalse(is_tip(t), t)
 
-    def test_validate(self):
-        by_id = {i["id"]: i for i in self.items}
-        bad_quiz = self.story("s1", quiz={"q": "?", "options": ["a", "b", "c"], "answer": 7})
-        out = self.k.validate({"stories": [self.story("s0", url="https://evil.example"), self.story("invented"), bad_quiz, "junk"]}, by_id)
-        self.assertEqual([s["id"] for s in out], ["s0"])
-        self.assertEqual(out[0]["url"], "https://x.example/0")
-        self.assertEqual(out[0]["symbols"], ["TCS"])
+    def test_invented_numbers_are_dropped(self):
+        from datetime import datetime, timezone
+        from collector import brief
+        it = self.item()
+        now = datetime.now(timezone.utc)
+        out = brief.validate({"stories": [{"id": "a1", "why": "A $2 billion contract.", "basis": "They expect 45% growth.",
+                              "target": 1800, "target_by": "X", "say": "इनफ़ोसिस को डील मिली।"}, {"id": "nope"}]}, {"a1": it}, now)
+        self.assertEqual(list(out), ["a1"])
+        self.assertEqual(out["a1"]["why"], "A $2 billion contract.")
+        self.assertEqual(out["a1"]["basis"], "")
+        self.assertEqual(out["a1"]["target"], 1800)
+        out = brief.validate({"stories": [{"id": "a1", "target": 2500}]}, {"a1": it}, now)
+        self.assertNotIn("target", out["a1"])
 
-    def test_reads_messy_reply(self):
-        def reply(t):
-            return {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": t}]}}]}
-        self.assertEqual(self.k.parse_reply(reply('```json\n{"a":"line\nbreak"}\n``` done }')), {"a": "line\nbreak"})
-        with self.assertRaises(self.k.BadReply):
-            self.k.parse_reply(reply('{"a":'))
-
-    def test_voice_records_once_and_survives_outage(self):
+    def test_update_survives_outages(self):
+        import os
+        from datetime import datetime, timezone
         from unittest import mock
-        from collector import voice
-        def fake(text, path): path.write_bytes(b"x" * 2000)
-        with tempfile.TemporaryDirectory() as d:
-            self.k.save(Path(d, "2026-12-17.json"), [{"id": "s0", "scenes": [{"text": "a", "say": "क"}] * 1}])
-            self.k.save(Path(d, "index.json"), ["2026-12-17"])
-            with mock.patch.object(voice, "synthesize", side_effect=OSError("down")):
-                self.assertIn("waiting", voice.record(d))
-            with mock.patch.object(voice, "synthesize", side_effect=fake) as tts:
-                self.assertEqual(voice.record(d), "1 scenes recorded")
-                self.assertEqual(voice.record(d), "1 scenes recorded")
-                self.assertEqual(tts.call_count, 1)
-            scene = self.k.load(Path(d, "2026-12-17.json"), [])[0]["scenes"][0]
-            self.assertEqual(scene["audio"], "kahani/audio/2026-12-17/s0-0-v2.mp3")
+        from collector import brief
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"}):
+            with mock.patch.object(brief, "call", side_effect=OSError), mock.patch.object(brief, "price", side_effect=OSError):
+                self.assertIn("0 of 1 prices", brief.update(d, [self.item()], now))
+            reply = {"stories": [{"id": "a1", "why": "A contract.", "say": "डील मिली।"}]}
+            def fake(text, path): path.write_bytes(b"x" * 2000)
+            with mock.patch.object(brief, "call", return_value=reply), mock.patch.object(brief, "price", return_value={"price": 1500}), \
+                 mock.patch.object(brief.voice, "synthesize", side_effect=fake):
+                self.assertIn("1 of 1 voice clips", brief.update(d, [self.item()], now))
+            self.assertEqual(brief.load(Path(d, "brief.json"), {})["a1"]["audio"], "audio/a1.mp3")
+            self.assertEqual(brief.load(Path(d, "radar.json"), {})["stocks"]["INFY"]["price"], 1500)
 
     def test_voice_moods(self):
         from collector.voice import segments
-        self.assertEqual(segments("[fun] arre [fun] beta! [sad] market gira. [weird] theek"),
-                         [("fun", "arre beta!"), ("sad", "market gira."), ("calm", "theek")])
-        self.assertEqual(segments("no tags"), [("calm", "no tags")])
+        self.assertEqual(segments("plain text"), [("calm", "plain text")])
+        self.assertEqual(segments("[fun] a [sad] b"), [("fun", "a"), ("sad", "b")])
 
-    def test_writes_once_a_day(self):
-        from unittest import mock
-        reply = {"stories": [self.story(f"s{n}") for n in range(5)]}
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
-             mock.patch.object(self.k, "call", return_value=reply) as call:
-            self.assertIn("5 stories", self.k.write_stories(Path(d), self.items, self.now))
-            self.assertIn("ready", self.k.write_stories(Path(d), self.items, self.now))
-            self.assertEqual(call.call_count, 1)
-            self.assertEqual(json.loads(Path(d, "index.json").read_text()), ["2026-12-17"])
-
-    def test_off_without_key_and_stops_retrying(self):
-        from unittest import mock
-        with tempfile.TemporaryDirectory() as d:
-            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
-                self.assertIn("off", self.k.write_stories(Path(d), self.items, self.now))
-            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"}), \
-                 mock.patch.object(self.k, "call", side_effect=OSError("boom")) as call:
-                for _ in range(10):
-                    self.k.write_stories(Path(d), self.items, self.now)
-                self.assertEqual(call.call_count, self.k.MAX_TRIES * len(self.k.MODELS))
 
 if __name__ == "__main__":
     unittest.main()
