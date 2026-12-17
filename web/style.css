@@ -55,12 +55,6 @@ button.right,.ktext button.right{background:#C0DD97;color:#173404}
 button.wrong,.ktext button.wrong{background:#F7C1C1;color:#501313}
 .kbtn{display:inline-block;border-radius:6px;padding:8px 10px;font-size:16px}
 .kmouth{display:none;transform-box:fill-box;transform-origin:center}
-.talking .ksmile{display:none}.talking .kmouth{display:block;animation:kmouth .32s infinite alternate}
-@keyframes kmouth{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
-.kvideo .kbig{transform-box:fill-box;transform-origin:center;animation:kpop .5s ease-out}
-@keyframes kpop{from{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}}
-.kvideo .kcap span{color:#BA9F8B;border-radius:4px}
-.kvideo .kcap span.said{color:#4A1B0C;background:#FAC775}
 .kvbtn{background:#712B13;color:#FAEEDA;border-color:#712B13}
 .kctl{display:flex;gap:8px;justify-content:center;margin:12px auto 0;max-width:420px}
 .kctl button{flex:1;min-height:48px}

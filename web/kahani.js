@@ -1,6 +1,6 @@
 "use strict";
 // Market Kahani: the day's news told as short stories, with a quiz, a streak and a Nifty guess.
-const K={index:[],days:{},nifty:{},key:"",step:0,pick:null,talk:false};
+const K={index:[],days:{},nifty:{},key:"",step:0,pick:null,auto:false};
 const SAMPLE=[{id:"sample",title:"IT stocks kyun gir rahe hain?",sample:true,symbols:["TCS","INFY"],url:"",source:"",headline:"",
 scenes:[
 {big:"-8%",small:"IT stocks, 6 din mein",text:"Kal ek ladka chai peene aaya. Chehra utra hua. Bola: “Gupta ji, TCS, Infosys liye the. Chhe din se gir rahe hain. Aisa kyun?”",say:"कल एक लड़का चाय पीने आया। चेहरा उतरा हुआ। बोला, गुप्ता जी, टीसीएस, इनफ़ोसिस लिए थे। छह दिन से गिर रहे हैं। ऐसा क्यों?"},
@@ -95,7 +95,7 @@ function kPlayer(key){
   if(K.key!==key){K.key=key;K.step=0;K.pick=null;K.auto=false}
   const N=s.scenes.length,last=N+1,i=Math.min(K.step,last);
   let big,small,body;
-  if(i<N){({big,small}=s.scenes[i]);body=`<p class="kcap">${s.scenes[i].text.split(/\s+/).map(w=>`<span>${esc(w)}</span>`).join(" ")}</p>`}
+  if(i<N){({big,small}=s.scenes[i]);body=`<p class="kcap">${s.scenes[i].text.split(/\s+/).map(w=>`${esc(w)}`).join(" ")}</p>`}
   else if(i===N){big="Matlab?";small="tumhare paise ke liye";
     const li=(t,c,a)=>a.length?`<p><b class="${c}">${t}</b><br>${a.map(esc).join("<br>")}</p>`:"";
     body=li("Fayda ho sakta hai","up",s.gains)+li("Nuksaan ho sakta hai","down",s.loses)+(s.watch?`<p><b>Aage kya dekhna</b><br>${esc(s.watch)}</p>`:"");}
@@ -107,12 +107,12 @@ function kPlayer(key){
       body+=`<div class="row">${next?`<a class="kbtn" href="#/kahani/${encodeURIComponent(d+"~"+next.id)}">Agli kahani →</a>`:""}<a class="kbtn" href="#/kahani">${next?"Bas itna":"Ho gaya. Kal phir aana"}</a></div>`}
   }
   const size=String(big).length>6?38:48;
-  return `<div class="kstage${K.auto?" kvideo":""}${K.auto&&!kAudio.paused?" talking":""}"><div class="kbar">${Array.from({length:last+1},(_,n)=>`<i class="${n<=i?"on":""}"></i>`).join("")}</div>
+  return `<div class="kstage"><div class="kbar">${Array.from({length:last+1},(_,n)=>`<i class="${n<=i?"on":""}"></i>`).join("")}</div>
   <svg viewBox="0 0 340 330" role="img" aria-label="Gupta ji" font-family="system-ui,sans-serif"><rect x="30" y="18" width="280" height="96" rx="10" fill="#FFFDF7" stroke="#712B13" stroke-width="2"/>
   <text class="kbig" x="170" y="74" text-anchor="middle" font-size="${size}" font-weight="600" fill="${/^-/.test(big)?"#A32D2D":"#712B13"}">${esc(big)}</text><text x="170" y="99" text-anchor="middle" font-size="${String(small).length>34?10:13}" fill="#993C1D">${esc(small)}</text>${GUPTA}</svg>
   <div class="ktext">${body}</div></div>
-  ${i<N?`<div class="kctl"><button data-kvideo class="kvbtn">${K.auto?"⏸ Roko":"▶ 60 sec video dekho"}</button></div>`:""}
-  <div class="kctl"><button data-kgo="-1" aria-label="Pichhla">←</button><button data-ktalk>${K.talk?"🔊 Voice on":"🔈 Suno"}</button>${i<last?`<button data-kgo="1" class="sel">Aage →</button>`:`<button data-kgo="restart">Phir se</button>`}</div>
+  ${i<N?`<div class="kctl"><button data-klisten class="kvbtn">${K.auto?"⏸ Roko":"🎧 Hinglish mein suno"}</button></div>`:""}
+  <div class="kctl"><button data-kgo="-1" aria-label="Pichhla">←</button>${i<last?`<button data-kgo="1" class="sel">Aage →</button>`:`<button data-kgo="restart">Phir se</button>`}</div>
   <p class="note kfoot">${s.url?`Asli news: <a href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.headline)}</a> (${esc(s.source)}). `:""}Kahani AI ne likhi hai aur galat ho sakti hai. Investment advice nahi hai.</p>`;
 }
 function kahaniView(arg){return arg?kPlayer(arg):kHome()}
@@ -123,13 +123,6 @@ function kahaniBanner(){
 }
 
 const kAudio=new Audio();
-kAudio.addEventListener("playing",()=>{if(K.auto)document.querySelector(".kstage")?.classList.add("talking")});
-kAudio.addEventListener("pause",()=>document.querySelector(".kstage")?.classList.remove("talking"));
-kAudio.addEventListener("timeupdate",()=>{
-  const w=document.querySelectorAll(".kvideo .kcap span");if(!w.length||!kAudio.duration)return;
-  const n=Math.ceil(kAudio.currentTime/kAudio.duration*w.length);
-  w.forEach((x,i)=>x.classList.toggle("said",i<n));
-});
 kAudio.addEventListener("ended",kSceneDone);
 function kSceneDone(){
   if(!K.auto)return;
@@ -138,19 +131,18 @@ function kSceneDone(){
   if(!s||K.step>=s.scenes.length)K.auto=false;
   render();if(K.auto)kSpeak();
 }
-function kStop(){kAudio.pause();document.querySelector(".kstage")?.classList.remove("talking");window.speechSynthesis?.cancel()}
+function kStop(){kAudio.pause();window.speechSynthesis?.cancel()}
 function kDeviceVoice(c){
   if(!window.speechSynthesis)return;
   const u=new SpeechSynthesisUtterance((c.say||c.text).replace(/\[[a-z ]+\]/gi,""));u.lang="hi-IN";u.pitch=1;
   const hi=speechSynthesis.getVoices().filter(x=>/^hi/i.test(x.lang)),v=hi.find(x=>/madhur|hemant|\bmale/i.test(x.name))||hi[0];
   if(v)u.voice=v;
-  u.onstart=()=>{if(K.auto)document.querySelector(".kstage")?.classList.add("talking")};
   u.onend=()=>{if(K.auto)kSceneDone()};
   speechSynthesis.speak(u);
 }
 function kSpeak(){
   kStop();
-  if(!K.talk&&!K.auto)return;
+  if(!K.auto)return;
   const [d,id]=K.key.split("~"),s=kStories(d).find(x=>x.id===id),c=s?.scenes[K.step];
   if(!c)return;
   if(!c.audio){kDeviceVoice(c);return}
@@ -160,12 +152,16 @@ function kSpeak(){
 document.addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
   const x=t.dataset;
-  if("kvideo" in x){
-    if(K.auto){K.auto=false;kStop()}else{K.auto=true;K.step=0;K.pick=null}
+  if("klisten" in x){
+    if(K.auto){K.auto=false;kStop()}else{K.auto=true;K.pick=null}
     render();if(K.auto)kSpeak();
   }
-  else if(x.kgo){K.auto=false;K.step=x.kgo==="restart"?0:Math.max(0,K.step+ +x.kgo);K.pick=null;render();kSpeak()}
-  else if("ktalk" in x){K.talk=!K.talk;render();kSpeak()}
+  else if(x.kgo){
+    K.step=x.kgo==="restart"?0:Math.max(0,K.step+ +x.kgo);K.pick=null;
+    const s=kStories(K.key.split("~")[0]).find(y=>y.id===K.key.split("~")[1]);
+    if(!s||K.step>=s.scenes.length)K.auto=false;
+    render();kSpeak();
+  }
   else if(x.kpick){
     K.pick=+x.kpick;
     const [d,id]=K.key.split("~"),s=kStories(d).find(y=>y.id===id);
