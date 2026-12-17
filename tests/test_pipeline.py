@@ -190,7 +190,7 @@ class KahaniTest(unittest.TestCase):
                 self.assertEqual(voice.record(d), "1 scenes recorded")
                 self.assertEqual(tts.call_count, 1)
             scene = self.k.load(Path(d, "2026-12-17.json"), [])[0]["scenes"][0]
-            self.assertEqual(scene["audio"], "kahani/audio/2026-12-17/s0-0.mp3")
+            self.assertEqual(scene["audio"], "kahani/audio/2026-12-17/s0-0-v2.mp3")
 
     def test_voice_moods(self):
         from collector.voice import segments

@@ -141,7 +141,7 @@ function kSceneDone(){
 function kStop(){kAudio.pause();document.querySelector(".kstage")?.classList.remove("talking");window.speechSynthesis?.cancel()}
 function kDeviceVoice(c){
   if(!window.speechSynthesis)return;
-  const u=new SpeechSynthesisUtterance((c.say||c.text).replace(/\[[a-z ]+\]/gi,""));u.lang="hi-IN";u.pitch=.7;
+  const u=new SpeechSynthesisUtterance((c.say||c.text).replace(/\[[a-z ]+\]/gi,""));u.lang="hi-IN";u.pitch=1;
   const hi=speechSynthesis.getVoices().filter(x=>/^hi/i.test(x.lang)),v=hi.find(x=>/madhur|hemant|\bmale/i.test(x.name))||hi[0];
   if(v)u.voice=v;
   u.onstart=()=>{if(K.auto)document.querySelector(".kstage")?.classList.add("talking")};
