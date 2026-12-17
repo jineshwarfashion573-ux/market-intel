@@ -41,6 +41,30 @@ CANDIDATES: %(candidates)s"""
 RECAP = """Today is Sunday: make the FIRST story a recap of the whole week using EARLIER and CANDIDATES, with "id" set to "recap"."""
 
 
+_S = {"type": "STRING"}
+def _obj(**props):
+    return {"type": "OBJECT", "properties": props, "required": list(props)}
+def _list(of):
+    return {"type": "ARRAY", "items": of}
+SCHEMA = _obj(stories=_list(_obj(
+    id=_S, title=_S, scenes=_list(_obj(big=_S, small=_S, text=_S, say=_S)), gains=_list(_S), loses=_list(_S), watch=_S,
+    quiz=_obj(q=_S, options=_list(_S), answer={"type": "INTEGER"}, explain=_S))))
+
+
+class BadReply(Exception):
+    """Gemini answered, but not with JSON we can read. The message holds no request details."""
+
+
+def parse_reply(response):
+    cand = (response.get("candidates") or [{}])[0]
+    parts = (cand.get("content") or {}).get("parts") or []
+    txt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+    try:                                        # strict=False: models put raw line breaks inside strings
+        return json.JSONDecoder(strict=False).raw_decode(txt, txt.index("{"))[0]
+    except ValueError as e:
+        raise BadReply(f"finish={cand.get('finishReason')}, {len(txt)} chars, {getattr(e, 'msg', 'no JSON in it')}") from None
+
+
 def load(p, default):
     try:
         return json.loads(Path(p).read_text(encoding="utf-8"))
@@ -95,13 +119,12 @@ def validate(out, by_id):
 
 def call(prompt, key, model):
     body = {"contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.8, "responseMimeType": "application/json"}}
+            "generationConfig": {"temperature": 0.8, "maxOutputTokens": 65536,
+                                 "responseMimeType": "application/json", "responseSchema": SCHEMA}}
     req = urllib.request.Request(URL % model, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "x-goog-api-key": key})
     with urllib.request.urlopen(req, timeout=180) as r:
-        parts = json.load(r)["candidates"][0]["content"]["parts"]
-    txt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-    return json.loads(txt[txt.index("{"): txt.rindex("}") + 1])
+        return parse_reply(json.load(r))
 
 
 def write_stories(folder, items, now):
@@ -130,21 +153,25 @@ def write_stories(folder, items, now):
                        "candidates": json.dumps([{"id": i["id"], "title": i["title"], "summary": i.get("summary", "")[:600],
                                                   "published": i.get("published")} for i in pool], ensure_ascii=False)}
     preferred = os.getenv("GEMINI_MODEL", "").strip()
-    error = "no usable reply"
+    errors = []
     for model in ([preferred] if preferred else []) + MODELS:
         try:
             stories = validate(call(prompt, key, model), by_id)
         except urllib.error.HTTPError as e:
-            error = f"Gemini said HTTP {e.code}"
+            errors.append(f"{model}: HTTP {e.code}")
+            continue
+        except BadReply as e:
+            errors.append(f"{model}: {e}")
             continue
         except Exception as e:                  # never echo request details: they hold the key
-            error = f"Gemini call failed ({type(e).__name__})"
+            errors.append(f"{model}: {type(e).__name__}")
             continue
         if len(stories) >= 3:
             save(folder / f"{today}.json", stories)
             save(folder / "index.json", sorted(p.stem for p in folder.glob("20??-??-??.json")))
             return f"{len(stories)} stories written by {model}"
-        error = "Gemini reply was incomplete"
+        errors.append(f"{model}: only {len(stories)} usable stories")
+    error = "; ".join(errors)
     save(folder / "state.json", {"date": today, "tries": tries + 1, "error": error})
     return error
 

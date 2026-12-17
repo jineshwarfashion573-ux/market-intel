@@ -169,6 +169,13 @@ class KahaniTest(unittest.TestCase):
         self.assertEqual(out[0]["url"], "https://x.example/0")
         self.assertEqual(out[0]["symbols"], ["TCS"])
 
+    def test_reads_messy_reply(self):
+        def reply(t):
+            return {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": t}]}}]}
+        self.assertEqual(self.k.parse_reply(reply('```json\n{"a":"line\nbreak"}\n``` done }')), {"a": "line\nbreak"})
+        with self.assertRaises(self.k.BadReply):
+            self.k.parse_reply(reply('{"a":'))
+
     def test_writes_once_a_day(self):
         from unittest import mock
         reply = {"stories": [self.story(f"s{n}") for n in range(5)]}
