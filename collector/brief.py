@@ -139,7 +139,7 @@ def record(data, briefs, fresh):
             e.pop("audio", None)
     if folder.exists():
         for f in folder.iterdir():
-            if f"audio/{f.name}" not in keep:
+            if not f.name.startswith("survey-") and f"audio/{f.name}" not in keep:
                 f.unlink()
     return f"{ready} of {len(wanted)} voice clips ready"
 
@@ -194,7 +194,7 @@ def radar(data, items, now, universe=()):
 
 
 def update(data, items, now, universe=()):
-    from . import focus
+    from . import focus, survey
     data = Path(data)
     recent = sorted((i for i in items if not i.get("routine") and now - i["_when"] < timedelta(days=3)),
                     key=lambda i: i["_when"], reverse=True)
@@ -205,4 +205,5 @@ def update(data, items, now, universe=()):
     parts = [explain(data, briefs, fresh, now), record(data, briefs, fresh)]
     status, stocks = radar(data, recent, now, universe)
     save(data / "brief.json", briefs)
-    return " | ".join(parts + [status, focus.update(data, recent, stocks, universe, now)])
+    focus_status = focus.update(data, recent, stocks, universe, now)
+    return " | ".join(parts + [status, focus_status, survey.update(data, items, stocks, now)])

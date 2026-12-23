@@ -153,7 +153,7 @@ class BriefTest(unittest.TestCase):
         from datetime import datetime, timezone
         return {"id": "a1", "title": title, "summary": "Brokerage X expects growth from a $2 billion contract.",
                 "sources": [{"id": "et", "title": title}], "stocks": [{"symbol": "INFY", "basis": "named"}],
-                "_when": datetime.now(timezone.utc)}
+                "_when": datetime.now(timezone.utc), "score": 50}
 
     def test_tip_articles_are_recognised(self):
         from collector.rules import is_tip
@@ -185,12 +185,13 @@ class BriefTest(unittest.TestCase):
         from collector import brief
         now = datetime.now(timezone.utc)
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"}):
-            with mock.patch.object(brief, "call", side_effect=OSError), mock.patch.object(brief, "price", side_effect=OSError):
+            with mock.patch.object(brief, "call", side_effect=OSError), mock.patch.object(brief, "price", side_effect=OSError), \
+                 mock.patch("collector.survey.index", side_effect=OSError):
                 self.assertIn("0 of 1 prices", brief.update(d, [self.item()], now))
             reply = {"stories": [{"id": "a1", "why": "A contract.", "say": "डील मिली।"}]}
             def fake(text, path): path.write_bytes(b"x" * 2000)
             with mock.patch.object(brief, "call", return_value=reply), mock.patch.object(brief, "price", return_value={"price": 1500}), \
-                 mock.patch.object(brief.voice, "synthesize", side_effect=fake):
+                 mock.patch.object(brief.voice, "synthesize", side_effect=fake), mock.patch("collector.survey.index", side_effect=OSError):
                 self.assertIn("1 of 1 voice clips", brief.update(d, [self.item()], now))
             self.assertEqual(brief.load(Path(d, "brief.json"), {})["a1"]["audio"], "audio/a1.mp3")
             self.assertEqual(brief.load(Path(d, "radar.json"), {})["stocks"]["INFY"]["price"], 1500)
@@ -222,6 +223,24 @@ class BriefTest(unittest.TestCase):
                              {"INFY": '{"news": ["a $2 billion contract"], "today_pct": 2.5}'})
         self.assertEqual(out["INFY"]["bull"], "")
         self.assertEqual(out["INFY"]["base"], "A $2 billion contract.")
+
+    def test_survey_keeps_only_grounded_lines(self):
+        from datetime import datetime, timezone
+        from collector import survey
+        now = datetime.now(timezone.utc)
+        it = {"url": "https://x.test/1", "sources": [{"name": "ET"}]}
+        known = '{"indices": [{"name": "Nifty 50", "value": 24350, "change_pct": -1.2}], "STORIES": {"1": "Crude rises 4% | oil"}}'
+        out = survey.validate({"headline": "Nifty 50 fell 1.2% as crude rose 4%.", "mood": "Negative", "cues": "Crude is up 4%.",
+                               "moved": [{"point": "Crude rose 4%.", "story": "1"}, {"point": "Crude rose 9%.", "story": "1"},
+                                         {"point": "Oil hurts margins.", "story": "1"}, {"point": "No such story.", "story": "7"}],
+                               "stocks": [], "watch": ["RBI minutes"], "remember": ["Crude up 4%", "Nifty down 1.2%", "Oil is the driver", "Crude up 99%"],
+                               "say": "x"}, known, {"1": it}, {}, now)
+        self.assertEqual([m["point"] for m in out["moved"]], ["Crude rose 4%.", "Oil hurts margins."])
+        self.assertEqual(len(out["remember"]), 3)
+        self.assertIsNone(survey.validate({"headline": "Nifty 50 fell 7%.", "moved": [], "remember": []}, known, {"1": it}, {}, now))
+        self.assertEqual(survey.edition(datetime(2026, 12, 23, 2, 0, tzinfo=timezone.utc)), "morning")   # 7:30 IST
+        self.assertEqual(survey.edition(datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc)), "close")    # 16:30 IST
+        self.assertIsNone(survey.edition(datetime(2026, 12, 23, 0, 30, tzinfo=timezone.utc)))            # 6:00 IST
 
     def test_voice_moods(self):
         from collector.voice import segments

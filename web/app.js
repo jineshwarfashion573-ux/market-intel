@@ -1,10 +1,10 @@
 "use strict";
-const PAGES=[["dashboard","Today"],["news","Latest news"],["breaking","Yesterday & Breaking"],["briefing","Briefing"],["corporate","Announcements"],["india","Indian Market"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["search","Search"],["settings","Settings"]];
+const PAGES=[["dashboard","Today"],["survey","5-min survey"],["news","Latest news"],["breaking","Yesterday & Breaking"],["briefing","Briefing"],["corporate","Announcements"],["india","Indian Market"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["search","Search"],["settings","Settings"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[],movers:{},focus:{}};
+let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[],movers:{},focus:{},survey:{}};
 let watch=store.get("watch",[]);
 let prefs=store.get("prefs",{theme:"light",look:3,widgets:false,notify:false,every:15,min:65,kinds:["critical","watchlist","rbi","policy","results","global"],quiet:false});
 if(prefs.look!==3){if(prefs.look!==2)prefs.theme="light";prefs.look=3;delete prefs.order;store.set("prefs",prefs)}
@@ -71,7 +71,7 @@ function radar(i){
 const player=new Audio(),L={queue:[],id:null};
 player.addEventListener("ended",()=>playNext());
 function paintListen(){
-  document.querySelectorAll("[data-listen]").forEach(b=>{const on=b.dataset.listen===L.id;b.classList.toggle("sel",on);b.textContent=on?"⏹ Stop":D.brief[b.dataset.listen]?.audio?"🔊 Listen in Hinglish":"🔊 Listen"});
+  document.querySelectorAll("[data-listen]").forEach(b=>{const on=b.dataset.listen===L.id;b.classList.toggle("sel",on);b.textContent=on?"⏹ Stop":b.dataset.listen==="survey"||D.brief[b.dataset.listen]?.audio?"🔊 Listen in Hinglish":"🔊 Listen"});
   const all=$("#listenAll");if(all){all.classList.toggle("sel",!!L.id);all.textContent=L.id?"⏹ Stop listening":"🎧 Listen to all the news"}
 }
 function stopListen(){L.queue=[];L.id=null;player.pause();window.speechSynthesis?.cancel();paintListen()}
@@ -81,6 +81,10 @@ function speak(i){
   u.lang="en-IN";const v=speechSynthesis.getVoices().find(x=>/en[-_]IN/i.test(x.lang));if(v)u.voice=v;
   u.onend=()=>{if(L.id===i.id&&L.utter===u)playNext()};
   L.utter=u;speechSynthesis.speak(u);
+}
+function playClip(id,clip){
+  player.pause();window.speechSynthesis?.cancel();L.utter=null;L.id=id;paintListen();
+  player.src="data/"+clip;player.play().catch(()=>stopListen());
 }
 function playNext(){
   const i=L.queue.shift();
@@ -179,10 +183,27 @@ const NOT_ADVICE="Automatic reading of news and past price swings. Not a recomme
 function moverTable(a){
   return a?.length?`<table>${a.map(x=>`<tr><td><a href="#/stock/${encodeURIComponent(x.symbol)}">${esc(x.name)}</a></td><td>${rs(x.price)}</td><td>${pct(x.day)}</td></tr>`).join("")}</table>`:`<p class="note">None right now.</p>`;
 }
+// The daily survey: written like a head of research would, brief enough to read and recall in 5 minutes.
+function surveyPage(){
+  const s=D.survey;
+  if(!s.headline)return `<h1>5-minute survey</h1><p class="note">The survey is written twice a day, after 6:30 am and after the market closes. It is not ready yet.</p>`;
+  const tone={Positive:"up",Negative:"down",Mixed:"warn",Cautious:"warn"}[s.mood]||"flat";
+  const names=["Nifty 50","Sensex","Bank Nifty","India VIX"].filter(n=>D.quotes[n]);
+  return `<h1>${s.edition==="close"?"Closing survey":"Morning survey"}</h1><p class="note">${esc(when(s.at))} · about ${s.minutes} min read</p>`
+  +(s.audio?`<div class="row"><button data-listen="survey">🔊 Listen in Hinglish</button></div>`:"")
+  +`<div class="card"><b class="${tone}">${esc(s.mood)} tone</b><br><span class="big">${esc(s.headline)}</span></div>`
+  +(names.length?tiles(names):"")
+  +sec("Why the market moved",`<div class="card"><ul>${s.moved.map(m=>`<li>${esc(m.point)} <a href="${safeUrl(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.source)}</a></li>`).join("")}</ul></div>`)
+  +(s.global?sec("Global cues",`<div class="card">${esc(s.global)}</div>`):"")
+  +(s.stocks.length?sec("Stocks in focus",s.stocks.map(x=>{const q=D.radar.stocks?.[x.symbol];return `<a class="card pick" href="#/stock/${encodeURIComponent(x.symbol)}"><b>${esc(x.name)}</b> ${q?`${rs(q.price)} ${q.day!=null?pct(q.day):""}`:""}<br>${esc(x.why)}<br><span class="down">Caution:</span> ${esc(x.caution)}</a>`}).join("")):"")
+  +(s.watch.length?sec("What to watch",`<div class="card"><ul>${s.watch.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`):"")
+  +sec("Remember these 5",`<div class="card remember"><ol>${s.remember.map(r=>`<li>${esc(r)}</li>`).join("")}</ol></div>`)
+  +`<p class="note">AI-written from the day's news and prices. It explains and does not tell you what to buy or sell. ${NOT_ADVICE}</p>`;
+}
 function todayPage(){
   const m=D.movers,f=D.focus.picks||[];
   const when1=m.at?when(D.radar.at||m.at):"";
-  return sec("Top gainers and losers",m.n?`<div class="cards"><div class="card"><b class="up">Top gainers</b>${moverTable(m.gainers)}</div><div class="card"><b class="down">Top losers</b>${moverTable(m.losers)}</div></div><p class="note">${m.n} large companies we track. Prices from ${esc(when1)}, can be delayed.</p>`:`<p class="note">Prices are not loaded yet. They appear after the next update.</p>`)
+  return (D.survey.headline?`<a class="card pick" href="#/survey"><b>${D.survey.edition==="close"?"Closing survey":"Morning survey"} · ${D.survey.minutes} min read</b><br>${esc(D.survey.headline)}</a>`:"")+sec("Top gainers and losers",m.n?`<div class="cards"><div class="card"><b class="up">Top gainers</b>${moverTable(m.gainers)}</div><div class="card"><b class="down">Top losers</b>${moverTable(m.losers)}</div></div><p class="note">${m.n} large companies we track. Prices from ${esc(when1)}, can be delayed.</p>`:`<p class="note">Prices are not loaded yet. They appear after the next update.</p>`)
   +sec("Stocks in focus today",`<p class="note">Strong positive news in the last 2 days, ranked by how strong it is and how many publishers report it. Tap a stock to see the news behind it and what could happen next.</p>`
     +(f.length?`<div class="cards">${f.map(p=>{const s=D.radar.stocks?.[p.symbol],r=p.reasons[0];
       return `<a class="card pick" href="#/stock/${encodeURIComponent(p.symbol)}"><b>${esc(p.name)}</b> ${s?`${rs(s.price)} ${s.day!=null?pct(s.day):""}`:""}<br><span>${esc(r.title)}</span><br><small class="note">${esc(r.source)} · ${p.sources_count} publisher${p.sources_count>1?"s":""}${p.reasons.some(x=>x.official)?" · official filing":""}</small></a>`}).join("")}</div>`:`<p class="note">No stock has strong positive news right now.</p>`)
@@ -321,6 +342,7 @@ function view(page,arg){
     case "briefing":return briefing(arg||phase());
     case "search":return searchPage();
     case "settings":return settings();
+    case "survey":return surveyPage();
     case "news":{const list=byTime.filter(i=>!/^(nse|bse)-/.test(i.sources[0].id));
       return `<h1>Latest news</h1>${listenAll}`+cards(list,40,"No news yet. The first collection run has not happened.");}
     default:{const list=[];
@@ -346,6 +368,7 @@ document.addEventListener("error",e=>{if(e.target.classList?.contains("pic"))e.t
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button"); if(!t)return;
   if(t.id==="reload"){reloadNews(t);return}
+  if(t.dataset.listen==="survey"){if(L.id==="survey")stopListen();else{L.queue=[];playClip("survey",D.survey.audio)}return}
   if(t.dataset.listen){const id=t.dataset.listen,i=shown.find(x=>x.id===id);if(L.id===id)stopListen();else if(i){L.queue=[i];playNext()}return}
   if(t.id==="listenAll"){if(L.id)stopListen();else{L.queue=shown.slice(0,40);playNext()}return}
   const save=()=>{store.set("watch",watch);store.set("prefs",prefs)};
@@ -370,7 +393,7 @@ document.addEventListener("change",e=>{
 
 async function load(f,d){try{const r=await fetch("data/"+f,{cache:"no-cache"});return r.ok?await r.json():d}catch{return d}}
 async function refresh(){
-  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar","movers","focus"];
+  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar","movers","focus","survey"];
   const [got,yday]=await Promise.all([Promise.all(keys.map(k=>load(k+".json",D[k]))),load(`archive/${istDay(Date.now()-864e5)}.json`,D.yday)]);
   D.yday=yday;
   keys.forEach((k,i)=>D[k]=got[i]);
