@@ -3,7 +3,7 @@ global cues, a few stocks in focus, what to watch, and 5 lines to remember. Abou
 Twice a day (morning, after the close). Needs GEMINI_API_KEY; index levels need nothing.
 Files: data/survey.json, data/audio/survey-*.mp3, index levels are merged into data/quotes.json
 It reports and explains. It never says buy, sell or hold."""
-import json, os, re, urllib.error, urllib.request
+import json, os, re, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -147,6 +147,17 @@ def words(s):
     return sum(len(p.split()) for p in parts)
 
 
+def ask(prompt, key, model, waits=(20, 40)):
+    """Gemini answers 503 ("busy") now and then; wait and try again before giving up on a model."""
+    for wait in (*waits, None):
+        try:
+            return brief.call(prompt, key, model, SCHEMA)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 503) or wait is None:
+                raise
+            time.sleep(wait)
+
+
 def update(data, items, stocks, now):
     data = Path(data)
     got = indices(data)
@@ -176,7 +187,7 @@ def update(data, items, stocks, now):
     errors = []
     for model in brief.MODELS:
         try:
-            s = validate(brief.call(prompt, key, model, SCHEMA), known, stories, {p["symbol"]: p["name"] for p in focus}, now)
+            s = validate(ask(prompt, key, model), known, stories, {p["symbol"]: p["name"] for p in focus}, now)
         except urllib.error.HTTPError as e:
             errors.append(f"{model}: HTTP {e.code}")
             continue
