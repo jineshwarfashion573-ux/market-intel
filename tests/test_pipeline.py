@@ -237,7 +237,10 @@ class BriefTest(unittest.TestCase):
                                "say": "x"}, known, {"1": it}, {}, now)
         self.assertEqual([m["point"] for m in out["moved"]], ["Crude rose 4%.", "Oil hurts margins."])
         self.assertEqual(len(out["remember"]), 3)
-        self.assertIsNone(survey.validate({"headline": "Nifty 50 fell 7%.", "moved": [], "remember": []}, known, {"1": it}, {}, now))
+        with self.assertRaises(survey.Unusable):
+            survey.validate({"headline": "Nifty 50 fell 7%.", "moved": [], "remember": []}, known, {"1": it}, {}, now)
+        self.assertTrue(survey.grounded("Nifty 50 fell about 1% to 24,350 on 3 factors in 2026", known))
+        self.assertFalse(survey.grounded("Nifty 50 fell 7%", known))
         self.assertEqual(survey.edition(datetime(2026, 12, 23, 2, 0, tzinfo=timezone.utc)), "morning")   # 7:30 IST
         self.assertEqual(survey.edition(datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc)), "close")    # 16:30 IST
         self.assertIsNone(survey.edition(datetime(2026, 12, 23, 0, 30, tzinfo=timezone.utc)))            # 6:00 IST

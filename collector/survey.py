@@ -3,7 +3,7 @@ global cues, a few stocks in focus, what to watch, and 5 lines to remember. Abou
 Twice a day (morning, after the close). Needs GEMINI_API_KEY; index levels need nothing.
 Files: data/survey.json, data/audio/survey-*.mp3, index levels are merged into data/quotes.json
 It reports and explains. It never says buy, sell or hold."""
-import json, os, urllib.error, urllib.request
+import json, os, re, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,7 +15,7 @@ from .parse import IST
 INDICES = {"Nifty 50": "^NSEI", "Sensex": "^BSESN", "Bank Nifty": "^NSEBANK", "India VIX": "^INDIAVIX",
            "S&P 500": "^GSPC", "Nasdaq": "^IXIC", "Dow Jones": "^DJI", "Nikkei 225": "^N225",
            "Crude Oil (Brent)": "BZ=F", "Gold": "GC=F", "USD/INR": "INR=X"}
-MAX_TRIES = 4
+MAX_TRIES = 8
 
 PROMPT = """You are the head of research at a top Indian brokerage and you write the daily market survey for an ordinary investor who has only 5 minutes. %(edition)s
 Be brief, plain and specific: cause, then effect. No jargon, no hype. The whole survey except "say" must stay under 330 words.
@@ -96,11 +96,28 @@ def facts(items, quotes, movers, picks, stocks, now):
     return f, s
 
 
+class Unusable(Exception):
+    """The reply did not pass the checks; the message says which one."""
+
+
+def grounded(text, known):
+    """True if every number in text is in the facts, or is a rounding of one (1% for 0.72%, 25,379 for 25378.7),
+    or is a plain small count ("3 factors") or a year. A percentage or a price must always trace to the facts."""
+    facts = [float(x) for x in _nums(known)]
+    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(%|per ?cent)?", text):
+        n = m.group(1).replace(",", "").rstrip(".")
+        x = float(n)
+        if n in _nums(known) or 2024 <= x <= 2030 or (x <= 12 and not m.group(2) and "." not in n):
+            continue
+        if not any(x == round(f) or abs(x - round(f, 1)) < 1e-9 or (f >= 100 and abs(x - f) / f <= .005) for f in facts):
+            return False
+    return True
+
+
 def validate(out, known, stories, focus_by_symbol, now):
     if not isinstance(out, dict):
-        return None
-    allowed = _nums(known)
-    ok = lambda v: not _nums(str(v)) - allowed
+        raise Unusable("not an object")
+    ok = lambda v: grounded(str(v), known)
     line = lambda v, n=300: str(v or "").strip()[:n]
     moved = []
     for m in out.get("moved") or []:
@@ -112,8 +129,12 @@ def validate(out, known, stories, focus_by_symbol, now):
              and line(s.get("why")) and ok(s.get("why", "")) and ok(s.get("caution", ""))]
     remember = [line(r, 120) for r in out.get("remember") or [] if line(r) and ok(r)][:5]
     headline = line(out.get("headline"))
-    if not headline or not ok(headline) or len(moved) < 2 or len(remember) < 3:
-        return None
+    if not headline or not ok(headline):
+        raise Unusable("headline missing or has a number not in the facts")
+    if len(moved) < 2:
+        raise Unusable(f"only {len(moved)} usable 'why it moved' points")
+    if len(remember) < 3:
+        raise Unusable(f"only {len(remember)} usable remember lines")
     mood = line(out.get("mood"), 12)
     return {"headline": headline, "mood": mood if mood in ("Positive", "Negative", "Mixed", "Cautious") else "Mixed",
             "moved": moved[:4], "global": line(out.get("cues"), 400) if ok(out.get("cues", "")) else "", "stocks": picks[:3],
@@ -159,11 +180,11 @@ def update(data, items, stocks, now):
         except urllib.error.HTTPError as e:
             errors.append(f"{model}: HTTP {e.code}")
             continue
+        except Unusable as e:
+            errors.append(f"{model}: {e}")
+            continue
         except Exception as e:                  # never echo request details: they hold the key
             errors.append(f"{model}: {type(e).__name__}")
-            continue
-        if not s:
-            errors.append(f"{model}: reply not usable")
             continue
         s.update(date=today, edition=ed, at=now.isoformat(), minutes=max(1, round(words(s) / 200)))
         say = s.pop("say")
