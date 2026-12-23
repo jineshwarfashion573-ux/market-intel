@@ -158,7 +158,7 @@ class BriefTest(unittest.TestCase):
     def test_tip_articles_are_recognised(self):
         from collector.rules import is_tip
         for t in ["5 stocks to buy today", "Buy or sell: Sumeet Bagadia picks three", "Should you buy Zomato after results?",
-                  "Buy Tata Motors; target of Rs 900: Motilal Oswal", "Top stock picks for 2027", "This PSU stock has 35% upside"]:
+                  "Buy Tata Motors; target of Rs 900: Motilal Oswal", "Top stock picks for 2027", "RVNL, IRFC, Jupiter Wagons: Which railway stock is a buy ahead of Budget 2027?", "This PSU stock has 35% upside"]:
             self.assertTrue(is_tip(t), t)
         for t in ["RBI keeps repo rate unchanged", "Infosys Q3 profit rises 8%", "FIIs sell shares worth Rs 3,000 crore",
                   "Reliance to buy 40% stake in solar firm", "Sensex falls 600 points as crude jumps", "Tata Motors to sell stake in arm"]:
@@ -194,6 +194,34 @@ class BriefTest(unittest.TestCase):
                 self.assertIn("1 of 1 voice clips", brief.update(d, [self.item()], now))
             self.assertEqual(brief.load(Path(d, "brief.json"), {})["a1"]["audio"], "audio/a1.mp3")
             self.assertEqual(brief.load(Path(d, "radar.json"), {})["stocks"]["INFY"]["price"], 1500)
+
+    def test_focus_and_movers(self):
+        from datetime import datetime, timezone
+        from collector import focus
+        now = datetime.now(timezone.utc)
+        def story(i, impact="Positive", score=60, **kw):
+            it = dict(self.item(), id=i, impact=impact, score=score, routine=False, rumour=False, status="reported", publishers=2,
+                      collected=now.isoformat(), published=now.isoformat(), url="https://x.test/a")
+            it["sources"] = [{"id": "et", "name": "ET", "official": False, "title": "t"}]
+            return dict(it, **kw)
+        stocks = {"INFY": {"price": 1500.0, "day": 2.5, "at": now.isoformat()}, "TCS": {"price": 3000.0, "day": -3.1, "at": now.isoformat()}}
+        names = {"INFY": "Infosys", "TCS": "TCS"}
+        m = focus.movers(stocks, names, now)
+        self.assertEqual([r["symbol"] for r in m["gainers"]], ["INFY"])
+        self.assertEqual([r["symbol"] for r in m["losers"]], ["TCS"])
+        many = story("m", stocks=[{"symbol": x, "basis": "named"} for x in ("INFY", "TCS", "ITC")])
+        picked = focus.picks([story("a"), story("b", impact="Negative"), story("c", rumour=True), many], stocks, names, {}, now)
+        self.assertEqual([p["symbol"] for p in picked], ["INFY"])
+        self.assertEqual([r["id"] for r in picked[0]["reasons"]], ["a"])
+        self.assertTrue(focus.is_customer("Ion Exchange bags Rs 199 crore order from Adani Power", "Adani Power"))
+        self.assertFalse(focus.is_customer("Adani Power bags Rs 199 crore order from NTPC", "Adani Power"))
+        self.assertTrue(focus.other_company("Vedanta Aluminium announces buyback", "Vedanta"))
+        self.assertFalse(focus.other_company("Bajaj Finance shares jump", "Bajaj Finance"))
+        self.assertFalse(focus.other_company("Vedanta shares jump", "Vedanta"))
+        out = focus.validate({"stocks": [{"symbol": "INFY", "bull": "Up 40%.", "base": "A $2 billion contract.", "bear": "", "watch": "Results."}]},
+                             {"INFY": '{"news": ["a $2 billion contract"], "today_pct": 2.5}'})
+        self.assertEqual(out["INFY"]["bull"], "")
+        self.assertEqual(out["INFY"]["base"], "A $2 billion contract.")
 
     def test_voice_moods(self):
         from collector.voice import segments

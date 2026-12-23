@@ -1,10 +1,10 @@
 "use strict";
-const PAGES=[["dashboard","Latest"],["breaking","Yesterday & Breaking"],["briefing","Briefing"],["corporate","Announcements"],["india","Indian Market"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["search","Search"],["settings","Settings"]];
+const PAGES=[["dashboard","Today"],["news","Latest news"],["breaking","Yesterday & Breaking"],["briefing","Briefing"],["corporate","Announcements"],["india","Indian Market"],["global","Global"],["sectors","Sectors"],["watchlist","Watchlist"],["search","Search"],["settings","Settings"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[]};
+let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[],movers:{},focus:{}};
 let watch=store.get("watch",[]);
 let prefs=store.get("prefs",{theme:"light",look:3,widgets:false,notify:false,every:15,min:65,kinds:["critical","watchlist","rbi","policy","results","global"],quiet:false});
 if(prefs.look!==3){if(prefs.look!==2)prefs.theme="light";prefs.look=3;delete prefs.order;store.set("prefs",prefs)}
@@ -42,6 +42,7 @@ function stamp(i){
   return `<div class="time">🕒 ${esc(date)}, ${esc(d.toLocaleTimeString("en-IN",{...IST,hour:"numeric",minute:"2-digit"}))} · ${ago}${i.published&&!i.date_is_seen?"":" (time we found it)"}</div>`;
 }
 // Where a named stock stands now, how it moved since the news, and what any estimate is based on.
+const yearLine=s=>!s.high||!s.low?"":s.high>s.price*2.2?"1-year range not shown: the price history looks affected by a split or demerger.":`1-year range ${rs(s.low)} to ${rs(s.high)}. ${s.high>s.price*1.005?`To get back to its 1-year high it would have to rise ${((s.high/s.price-1)*100).toFixed(1)}%.`:"It is at its 1-year high."}`;
 const rs=n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
 function sinceNews(i,p){
   const t=itemTime(i);if(!t||!p.closes?.length)return "";
@@ -57,7 +58,7 @@ function radar(i){
     const p=D.radar.stocks?.[s.symbol];if(!p)continue;
     const l=[`<b>${esc(s.name)}</b> ${rs(p.price)}${p.day!=null?` ${pct(p.day)} today`:""} <span class="note">as of ${esc(when(p.at))}</span>`],since=sinceNews(i,p);
     if(since)l.push(since);
-    if(p.high&&p.low)l.push(`1-year range ${rs(p.low)} to ${rs(p.high)}. ${p.high>p.price*1.005?`It would have to rise <b>${((p.high/p.price-1)*100).toFixed(1)}%</b> to get back to its 1-year high.`:"It is at its 1-year high."}`);
+    if(yearLine(p))l.push(yearLine(p));
     if(b.target&&b.target_for===s.symbol)l.push(`Target quoted in this news: <b>${rs(b.target)}</b>${b.target_by?" by "+esc(b.target_by):""}, ${pct((b.target/p.price-1)*100)} from today's price.`);
     rows.push(`<div class="rstock">${l.join("<br>")}</div>`);
   }
@@ -173,6 +174,38 @@ function briefing(which){
   return tabs+sec("Closing summary",tiles(["Nifty 50","Sensex","Bank Nifty","India VIX"]))+movers()+list("FII / DII activity",top.filter(i=>has(i,"FII and DII Activity")),5)+list("Reported reasons behind market moves",top.filter(i=>has(i,"Sensex","Nifty 50","Bank Nifty","Indian Stock Market")),6)+list("Important news of the day",top,10)+sec("Events to watch",calendar());
 }
 
+// Home screen: movers, and stocks with strong positive news. Ranked from news and prices, not a buy or sell call.
+const NOT_ADVICE="Automatic reading of news and past price swings. Not a recommendation to buy or sell and not investment advice. Scenarios are possibilities, not predictions. Check the price with your broker before you act.";
+function moverTable(a){
+  return a?.length?`<table>${a.map(x=>`<tr><td><a href="#/stock/${encodeURIComponent(x.symbol)}">${esc(x.name)}</a></td><td>${rs(x.price)}</td><td>${pct(x.day)}</td></tr>`).join("")}</table>`:`<p class="note">None right now.</p>`;
+}
+function todayPage(){
+  const m=D.movers,f=D.focus.picks||[];
+  const when1=m.at?when(D.radar.at||m.at):"";
+  return sec("Top gainers and losers",m.n?`<div class="cards"><div class="card"><b class="up">Top gainers</b>${moverTable(m.gainers)}</div><div class="card"><b class="down">Top losers</b>${moverTable(m.losers)}</div></div><p class="note">${m.n} large companies we track. Prices from ${esc(when1)}, can be delayed.</p>`:`<p class="note">Prices are not loaded yet. They appear after the next update.</p>`)
+  +sec("Stocks in focus today",`<p class="note">Strong positive news in the last 2 days, ranked by how strong it is and how many publishers report it. Tap a stock to see the news behind it and what could happen next.</p>`
+    +(f.length?`<div class="cards">${f.map(p=>{const s=D.radar.stocks?.[p.symbol],r=p.reasons[0];
+      return `<a class="card pick" href="#/stock/${encodeURIComponent(p.symbol)}"><b>${esc(p.name)}</b> ${s?`${rs(s.price)} ${s.day!=null?pct(s.day):""}`:""}<br><span>${esc(r.title)}</span><br><small class="note">${esc(r.source)} · ${p.sources_count} publisher${p.sources_count>1?"s":""}${p.reasons.some(x=>x.official)?" · official filing":""}</small></a>`}).join("")}</div>`:`<p class="note">No stock has strong positive news right now.</p>`)
+    +`<p class="note">${NOT_ADVICE}</p>`)
+  +`<p><a class="tag" href="#/news">All the latest news →</a></p>`;
+}
+function stockFocus(sym){
+  const s=D.radar.stocks?.[sym],p=(D.focus.picks||[]).find(x=>x.symbol===sym),sc=D.focus.scen?.[sym];
+  if(!s&&!p)return "";
+  let h="";
+  if(s){
+    const l=[`<b>${rs(s.price)}</b> ${s.day!=null?pct(s.day)+" today":""} <span class="note">as of ${esc(when(s.at))}, can be delayed</span>`];
+    if(s.chg5!=null)l.push(`Last 5 trading days: ${pct(s.chg5)}${s.chg1m!=null?` · last month: ${pct(s.chg1m)}`:""}`);
+    if(yearLine(s))l.push(yearLine(s));
+    if(s.vol){const k=s.vol*Math.sqrt(21);l.push(`Typical swing over a month, going by the last 60 trading days: about ${rs(s.price*Math.exp(-k))} to ${rs(s.price*Math.exp(k))}. This only shows how much the price has been moving, not which way it will go.`)}
+    h+=`<div class="card">${l.join("<br>")}</div>`;
+  }
+  if(p)h+=sec("The news behind it",p.reasons.map(r=>`<div class="card"><a href="${safeUrl(r.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(r.title)}</b></a><br><small class="note">${esc(r.source)} · ${esc(when(r.published))}${r.official?" · official filing":""}${r.publishers>1?` · ${r.publishers} publishers`:""}</small>${r.summary?`<p>${esc(r.summary)}</p>`:""}</div>`).join(""));
+  else h+=`<p class="note">Not in today's focus list: no strong positive news in the last 2 days.</p>`;
+  if(sc)h+=sec("What could happen next",`<div class="card"><p><b class="up">Could go well</b><br>${esc(sc.bull||"Not enough in the news to say.")}</p><p><b>Most likely</b><br>${esc(sc.base)}</p><p><b class="down">Could go wrong</b><br>${esc(sc.bear||"Not enough in the news to say.")}</p>${sc.watch?`<p><b>What to watch</b><br>${esc(sc.watch)}</p>`:""}<p class="note">Written by AI from only the news above and the price facts. ${NOT_ADVICE}</p></div>`);
+  else if(p)h+=`<p class="note">The next-step scenarios are not ready yet. They are written a few minutes after a stock enters the list.</p>`;
+  return h;
+}
 function stockPage(sym){
   const c=D.companies.find(x=>x.symbol===sym)||{symbol:sym,name:sym};
   const mine=newest(D.history||D.latest).filter(i=>i.stocks.some(s=>s.symbol===sym&&s.basis==="named")||i.title.toLowerCase().startsWith(c.name.toLowerCase()));
@@ -182,6 +215,7 @@ function stockPage(sym){
   const deals=(D.market.deals||[]).filter(d=>d.symbol===sym);
   const on=watch.includes(sym);
   return `<div class="row"><h3 style="margin:0">${esc(c.name)} (${esc(sym)})</h3><button id="star" data-s="${esc(sym)}">${on?"★ In watchlist":"☆ Add to watchlist"}</button><button id="hist">Load 30 days of history</button></div>`
+  +stockFocus(sym)
   +sec("Latest news",cards(mine,20,"No news for this company in the loaded period."))
   +sec("Bulk and block deals",deals.length?`<div class="card"><table>${deals.map(d=>`<tr><td>${esc(d.date)}</td><td>${esc(d.type)}</td><td>${esc(d.client)}</td><td>${esc(d.side)}</td><td>${esc(d.qty)} @ ${esc(d.price)}</td></tr>`).join("")}</table></div>`:`<p class="note">None loaded.</p>`)
   +groups.map(([t,a])=>`<details><summary>${t} (${a.length})</summary>${cards(a,15)}</details>`).join("");
@@ -258,11 +292,12 @@ function view(page,arg){
     case "briefing":return briefing(arg||phase());
     case "search":return searchPage();
     case "settings":return settings();
-    default:{const list=byTime.filter(i=>!/^(nse|bse)-/.test(i.sources[0].id));
-      const today=new Date().toLocaleDateString("en-IN",{...IST,weekday:"long",day:"numeric",month:"long"});
+    case "news":{const list=byTime.filter(i=>!/^(nse|bse)-/.test(i.sources[0].id));
+      return `<h1>Latest news</h1>${listenAll}`+cards(list,40,"No news yet. The first collection run has not happened.");}
+    default:{const list=[];
+      const todayText=new Date().toLocaleDateString("en-IN",{...IST,weekday:"long",day:"numeric",month:"long"});
       const avail=["Nifty 50","Sensex","Bank Nifty","India VIX","GIFT Nifty","USD/INR","Gold","Crude Oil (Brent)"].filter(n=>D.quotes[n]);
-      return `<h1>${esc(today)}</h1>${listenAll}`
-      +cards(list,40,"No news yet. The first collection run has not happened.")
+      return `<h1>${esc(todayText)}</h1>`+todayPage()
       +sec("Markets",avail.length?tiles(avail):`<p class="note">No free price source is switched on (see Settings).</p>`)+widgetBox()+sec("Coming up",calendar());}
   }
 }
@@ -306,7 +341,7 @@ document.addEventListener("change",e=>{
 
 async function load(f,d){try{const r=await fetch("data/"+f,{cache:"no-cache"});return r.ok?await r.json():d}catch{return d}}
 async function refresh(){
-  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar"];
+  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar","movers","focus"];
   const [got,yday]=await Promise.all([Promise.all(keys.map(k=>load(k+".json",D[k]))),load(`archive/${istDay(Date.now()-864e5)}.json`,D.yday)]);
   D.yday=yday;
   keys.forEach((k,i)=>D[k]=got[i]);

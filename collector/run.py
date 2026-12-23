@@ -173,7 +173,7 @@ def run(data_dir=None, cache_dir=None, now=None, results=None):
     save(data / "companies.json", [{"symbol": c["symbol"], "name": c["name"], "sector": c["sector"], "aliases": c["aliases"]} for c in companies])
     save(data / "events.json", load(ROOT / "config" / "events.json", []))
     shutil.rmtree(data / "kahani", ignore_errors=True)      # the stories feature was removed
-    brief_status = brief.update(data, items, now) if live else "skipped"
+    brief_status = brief.update(data, items, now, [(c["symbol"], c["name"]) for c in companies]) if live else "skipped"
     notified = notify.push([i for i in new if now - i["_when"] < timedelta(hours=6)])
     prev = load(data / "status.json", {})
     status = {"last_run": now.isoformat(), "last_success": now.isoformat() if ok else prev.get("last_success"),
