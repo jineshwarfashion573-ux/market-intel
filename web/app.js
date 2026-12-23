@@ -197,7 +197,7 @@ function surveyPage(){
   +(s.audio?`<div class="row"><button data-listen="survey">🔊 Listen in Hinglish</button></div>`:"")
   +`<div class="card"><b class="${tone}">${esc(s.mood)} tone</b><br><span class="big">${esc(s.headline)}</span></div>`
   +(names.length?tiles(names):"")
-  +sec("Why the market moved",`<div class="card"><ul>${s.moved.map(m=>`<li>${esc(m.point)} <a href="${safeUrl(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.source)}</a></li>`).join("")}</ul></div>`)
+  +sec("Why the market moved",`<div class="card"><ul>${s.moved.map(m=>`<li>${esc(m.point)}${m.url?` <a href="${safeUrl(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.source)}</a>`:""}</li>`).join("")}</ul></div>`)
   +(s.global?sec("Global cues",`<div class="card">${esc(s.global)}</div>`):"")
   +(s.stocks.length?sec("Stocks in focus",s.stocks.map(x=>{const q=D.radar.stocks?.[x.symbol];return `<a class="card pick" href="#/stock/${encodeURIComponent(x.symbol)}"><b>${esc(x.name)}</b> ${q?`${rs(q.price)} ${q.day!=null?pct(q.day):""}`:""}<br>${esc(x.why)}<br><span class="down">Caution:</span> ${esc(x.caution)}</a>`}).join("")):"")
   +(s.watch.length?sec("What to watch",`<div class="card"><ul>${s.watch.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>`):"")

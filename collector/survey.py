@@ -109,7 +109,8 @@ def grounded(text, known):
         x = float(n)
         if n in _nums(known) or 2024 <= x <= 2030 or (x <= 12 and not m.group(2) and "." not in n):
             continue
-        if not any(x == round(f) or abs(x - round(f, 1)) < 1e-9 or (f >= 100 and abs(x - f) / f <= .005) for f in facts):
+        slack = .5 if m.group(2) else max(.5, .01 * x)       # rounding: 0.72% as 1%, 90.55 as 90, 25378.7 as 25,379
+        if not any(abs(x - f) <= slack for f in facts):
             return False
     return True
 
@@ -119,11 +120,16 @@ def validate(out, known, stories, focus_by_symbol, now):
         raise Unusable("not an object")
     ok = lambda v: grounded(str(v), known)
     line = lambda v, n=300: str(v or "").strip()[:n]
-    moved = []
+    moved, why = [], {"no point": 0, "number not in facts": 0}
     for m in out.get("moved") or []:
-        it = stories.get(str(m.get("story"))) if isinstance(m, dict) else None
-        if it and line(m.get("point")) and ok(m["point"]):
-            moved.append({"point": line(m["point"]), "url": it["url"], "source": it["sources"][0]["name"]})
+        if not isinstance(m, dict) or not line(m.get("point")):
+            why["no point"] += 1
+        elif not ok(m["point"]):
+            why["number not in facts"] += 1
+        else:                                   # the story key may come back as "3" or "Story 3"; a point without a link is still kept
+            key = re.search(r"\d+", str(m.get("story")))
+            it = stories.get(key.group(0)) if key else None
+            moved.append({"point": line(m["point"]), "url": it["url"] if it else "", "source": it["sources"][0]["name"] if it else ""})
     picks = [{"symbol": s["symbol"], "name": focus_by_symbol[s["symbol"]], "why": line(s.get("why")), "caution": line(s.get("caution"))}
              for s in out.get("stocks") or [] if isinstance(s, dict) and s.get("symbol") in focus_by_symbol
              and line(s.get("why")) and ok(s.get("why", "")) and ok(s.get("caution", ""))]
@@ -132,7 +138,7 @@ def validate(out, known, stories, focus_by_symbol, now):
     if not headline or not ok(headline):
         raise Unusable("headline missing or has a number not in the facts")
     if len(moved) < 2:
-        raise Unusable(f"only {len(moved)} usable 'why it moved' points")
+        raise Unusable(f"only {len(moved)} usable 'why it moved' points of {len(out.get('moved') or [])} ({why})")
     if len(remember) < 3:
         raise Unusable(f"only {len(remember)} usable remember lines")
     mood = line(out.get("mood"), 12)

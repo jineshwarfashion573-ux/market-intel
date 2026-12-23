@@ -235,7 +235,8 @@ class BriefTest(unittest.TestCase):
                                          {"point": "Oil hurts margins.", "story": "1"}, {"point": "No such story.", "story": "7"}],
                                "stocks": [], "watch": ["RBI minutes"], "remember": ["Crude up 4%", "Nifty down 1.2%", "Oil is the driver", "Crude up 99%"],
                                "say": "x"}, known, {"1": it}, {}, now)
-        self.assertEqual([m["point"] for m in out["moved"]], ["Crude rose 4%.", "Oil hurts margins."])
+        self.assertEqual([m["point"] for m in out["moved"]], ["Crude rose 4%.", "Oil hurts margins.", "No such story."])
+        self.assertEqual(out["moved"][2]["url"], "")
         self.assertEqual(len(out["remember"]), 3)
         with self.assertRaises(survey.Unusable):
             survey.validate({"headline": "Nifty 50 fell 7%.", "moved": [], "remember": []}, known, {"1": it}, {}, now)
