@@ -103,6 +103,8 @@ def build(results, stored, matcher, sources_by_id, now):
             twin = next((x for x in items if x["id"] == it["id"] or dedupe.same_event(x, it)), None)
             if twin:
                 dedupe.merge(twin, it)
+                if not it.get("general"):
+                    twin["general"] = False             # a market feed carries it too: it is market news
                 known[key] = twin
             else:
                 items.append(it)
@@ -139,9 +141,14 @@ def run(data_dir=None, cache_dir=None, now=None, results=None):
     ok = [{"id": s["id"], "name": s["name"], "entries": len(e)} for s, e, err in results if not err]
 
     stored = [i for n in range(5) for i in load(data / "archive" / f"{(now.astimezone(parse.IST).date() - timedelta(days=n)).isoformat()}.json", [])]
+    stored += load(data / "general.json", [])
     items, new = build(results, stored, matcher, {s["id"]: s for s in sources}, now)
     items = [i for i in items if not rules.is_tip(i["title"])]
     new = [i for i in new if not rules.is_tip(i["title"])]
+    general = sorted((i for i in items if i.get("general") and now - i["_when"] < timedelta(days=3)), key=lambda i: i["_when"], reverse=True)
+    items = [i for i in items if not i.get("general")]      # general India news is kept apart from the market pipeline
+    new = [i for i in new if not i.get("general")]
+    save(data / "general.json", [public(i) for i in general[:300]])
     ai_status = ai.enrich([i for i in items if now - i["_when"] < timedelta(hours=36)], matcher)
 
     recent_day = [i for i in items if now - i["_when"] < timedelta(hours=24) and not i["routine"]]

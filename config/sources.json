@@ -292,5 +292,187 @@
   "enabled": true,
   "format": "gdelt",
   "region": "global"
+ },
+ {
+  "id": "the-hindu-national",
+  "name": "The Hindu National",
+  "url": "https://www.thehindu.com/news/national/feeder/default.rss",
+  "kind": "media",
+  "credibility": 13,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "indian-express-india",
+  "name": "Indian Express India",
+  "url": "https://indianexpress.com/section/india/feed/",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "ndtv-top",
+  "name": "NDTV Top Stories",
+  "url": "https://feeds.feedburner.com/ndtvnews-top-stories",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "toi-top",
+  "name": "Times of India Top Stories",
+  "url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "ht-india",
+  "name": "Hindustan Times India",
+  "url": "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "mint-economy",
+  "name": "Mint Economy",
+  "url": "https://www.livemint.com/rss/economy",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "bs-economy",
+  "name": "Business Standard Economy",
+  "url": "https://www.business-standard.com/rss/economy-102.rss",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "bs-india",
+  "name": "Business Standard India",
+  "url": "https://www.business-standard.com/rss/india-news-216.rss",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true
+ },
+ {
+  "id": "bbc-world",
+  "name": "BBC World",
+  "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+  "kind": "media",
+  "credibility": 13,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "aljazeera",
+  "name": "Al Jazeera",
+  "url": "https://www.aljazeera.com/xml/rss/all.xml",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "guardian-world",
+  "name": "The Guardian World",
+  "url": "https://www.theguardian.com/world/rss",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "hindu-intl",
+  "name": "The Hindu International",
+  "url": "https://www.thehindu.com/news/international/feeder/default.rss",
+  "kind": "media",
+  "credibility": 13,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "ndtv-world",
+  "name": "NDTV World",
+  "url": "https://feeds.feedburner.com/ndtvnews-world-news",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "toi-world",
+  "name": "Times of India World",
+  "url": "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "ht-world",
+  "name": "Hindustan Times World",
+  "url": "https://www.hindustantimes.com/feeds/rss/world-news/rssfeed.xml",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "ie-world",
+  "name": "Indian Express World",
+  "url": "https://indianexpress.com/section/world/feed/",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "toi-nri",
+  "name": "Times of India NRI",
+  "url": "https://timesofindia.indiatimes.com/rssfeeds/7098551.cms",
+  "kind": "media",
+  "credibility": 11,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "guardian-climate",
+  "name": "The Guardian Climate",
+  "url": "https://www.theguardian.com/environment/climate-crisis/rss",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true,
+  "world": true
+ },
+ {
+  "id": "bbc-env",
+  "name": "BBC Science and Environment",
+  "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+  "kind": "media",
+  "credibility": 12,
+  "enabled": true,
+  "general": true,
+  "world": true
  }
 ]

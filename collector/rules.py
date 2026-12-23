@@ -39,6 +39,15 @@ ECONOMIC = R(r"market|econom\w+|tax|tariff|budget|rate|invest\w*|stock|share|com
 RUMOUR = R(r"rumou?rs?|sources? (?:say|said)|according to sources|reportedly|may |might |could |likely to|in talks|mulls?|considering|speculat\w+|unconfirmed|buzz")
 ROUTINE = R(r"trading window|declaration of nav|net asset value|loss of share certificate|duplicate share|newspaper publication|certificate under|investor meet|analysts?.{0,20}meet|copy of newspaper")
 
+# World news that matters to Indians, sorted into topics. Used only for the general news streams.
+WORLD_TOPICS = {
+ "Travel and Visas": R(r"flights?|airlines?|airports?|aviation|air india|travel\w*|touris\w+|visas?|passports?|immigration|green cards?|hajj|h-?1b|students? abroad|nris?|diaspora|indians? (?:in|abroad|stranded)"),
+ "Climate and Environment": R(r"climate|heat ?waves?|floods?|cyclones?|hurricanes?|typhoons?|earthquakes?|tsunami|wildfires?|monsoon|droughts?|pollution|emissions|global warming|cop ?\d+|storms?|glaciers?|sea levels?"),
+ "Crisis and Conflict": R(r"wars?|ceasefire|conflict|missiles?|air ?strikes?|sanctions?|crisis|refugees?|famine|evacuat\w+|hostages?|strait of hormuz|red sea|coup|blockade"),
+ "Health Outbreaks": R(r"pandemic|outbreak|virus|epidemic|bird flu|measles|cholera|dengue|who warns"),
+}
+WORLD_REL = R(r"india\w*|indians?|modi|pakistan|china|bangladesh|nepal|sri lanka|maldives|afghanistan|iran|israel|gaza|ukraine|russia|gulf|oil prices?|tariffs?|trade deal|" + "|".join(p.pattern[len("\\b(?:"):-len(")\\b")] for p in WORLD_TOPICS.values()))
+
 TIPS = R(r"""(?:stocks?|shares?|picks?|ideas?|bets?) (?:to|you (?:can|should)) (?:buy|sell|add|bet on|accumulate|invest in|trade)|buy or sell|buy,? sell,? or hold|(?:should|would) you (?:buy|sell|invest|subscribe)|(?:top|best|hot) (?:\w+ ){0,2}(?:picks?|bets?|stocks? for)|stock (?:picks?|recommendations?|tips?|ideas?)|\bis an? (?:buy|sell)\b|\ban? (?:buy|sell) (?:ahead|before|on)\b|which .{0,60}\b(?:stock|share)s? (?:is|are|to) (?:a )?(?:buy|sell)|trading (?:ideas?|calls?|picks?)|technical (?:picks?|calls?)|multibaggers? (?:picks?|stocks? (?:to|for))|(?:buy|sell|accumulate|add|reduce|hold) [^;:]{2,60}[;,:] target|(?:recommends?|suggests?) (?:buying|selling|to buy|to sell|a buy)|up to \d+% upside|\d+% upside""")
 
 def is_tip(title):
@@ -120,6 +129,10 @@ def relevant(title, summary, source, named=False):
     text = f"{title} {summary}"
     if OFFTOPIC.search(title) and not re.search(r"\b(?:stock|shares?|ipo|revenue|profit)\b", text, re.I):
         return False
+    if source.get("world"):                     # world news: only what touches Indians (travel, climate, crises, India links)
+        return bool(WORLD_REL.search(text))
+    if source.get("general"):                   # general India news: kept unless it is entertainment or sport
+        return True
     if POLITICS.search(title) and not ECONOMIC.search(text):
         return False
     if source.get("exchange") or source["id"].startswith(("rbi", "sebi")):
@@ -138,6 +151,8 @@ def analyse(item, matcher, source):
         cats = list(dict.fromkeys(cats + ["Corporate Announcements"]))
         if source["exchange"] == "res":
             cats.append("Company Results and Earnings")
+    if source.get("world"):
+        cats = [n for n, p in WORLD_TOPICS.items() if p.search(text)] or ["World news"]
     named = matcher.find(text)[:8]
     events = [e for e in EVENTS if e[1].search(title)] or [e for e in EVENTS if e[1].search(summary)][:1]
     events.sort(key=lambda e: -e[3])
@@ -161,7 +176,8 @@ def analyse(item, matcher, source):
                            "why": ("Possible benefit" if d > 0 else "Possible pressure") + " from its business exposure; not named in the story."})
     observed = re.search(r"(?:shares?|stock)\b.{0,40}?\b(?:surge[sd]?|jumps?|jumped|falls?|fell|drops?|rises?|rose|gains?|slumps?|plunge[sd]?|rall\w+)\b.{0,20}?\d+(?:\.\d+)?\s?%", title, re.I)
     item.update(
-        categories=cats[:6] or ["Indian Stock Market"], sectors=sectors[:8], stocks=stocks[:10], impact=impact,
+        general=bool(source.get("general")), world=bool(source.get("world")),
+        categories=cats[:6] or (["General news"] if source.get("general") else ["Indian Stock Market"]), sectors=sectors[:8], stocks=stocks[:10], impact=impact,
         horizon=main[4] if main else "Short term",
         event_points=main[3] if main else 8, rumour=rumour,
         routine=bool(ROUTINE.search(text)),

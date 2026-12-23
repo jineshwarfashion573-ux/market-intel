@@ -242,6 +242,24 @@ class BriefTest(unittest.TestCase):
         self.assertEqual(survey.edition(datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc)), "close")    # 16:30 IST
         self.assertIsNone(survey.edition(datetime(2026, 12, 23, 0, 30, tzinfo=timezone.utc)))            # 6:00 IST
 
+    def test_general_india_news_is_kept_apart(self):
+        from collector import rules
+        gen = {"id": "ht-india", "general": True}
+        mkt = {"id": "et-markets"}
+        self.assertTrue(rules.relevant("Delhi High Court grants time to Jain", "", gen))
+        self.assertFalse(rules.relevant("Delhi High Court grants time to Jain", "", mkt))
+        self.assertFalse(rules.relevant("Bollywood star's new film earns Rs 100 crore at box office", "", gen))
+
+    def test_world_news_only_when_it_touches_indians(self):
+        from collector import rules
+        w = {"id": "bbc-world", "general": True, "world": True}
+        for t in ["Air India flight diverted after bird strike", "Heatwave grips Australia as floods hit Queensland", "UK immigration changes hit Indian students"]:
+            self.assertTrue(rules.relevant(t, "", w), t)
+        self.assertFalse(rules.relevant("Trump confirms deal to sell historic property", "", w))
+        it = rules.analyse({"title": "UK immigration changes hit Indian students", "summary": "visa rules"}, rules.Matcher([]), w)
+        self.assertEqual(it["categories"], ["Travel and Visas"])
+        self.assertTrue(it["world"] and it["general"])
+
     def test_voice_moods(self):
         from collector.voice import segments
         self.assertEqual(segments("plain text"), [("calm", "plain text")])

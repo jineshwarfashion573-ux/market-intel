@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[],movers:{},focus:{},survey:{}};
+let D={latest:[],quotes:{},market:{},status:{},summary:{},companies:[],events:[],index:[],brief:{},radar:{},yday:[],movers:{},focus:{},survey:{},general:[]};
 let watch=store.get("watch",[]);
 let prefs=store.get("prefs",{theme:"light",look:3,widgets:false,notify:false,every:15,min:65,kinds:["critical","watchlist","rbi","policy","results","global"],quiet:false});
 if(prefs.look!==3){if(prefs.look!==2)prefs.theme="light";prefs.look=3;delete prefs.order;store.set("prefs",prefs)}
@@ -345,8 +345,13 @@ function view(page,arg){
     case "breaking":{const now=arg==="now",t=(k,l)=>`<a href="#/breaking/${k}"><button class="${(k==="now")===now?"sel":""}">${l}</button></a>`;
       return `<div class="row">${t("yesterday","Yesterday's news")}${t("now","Breaking news")}</div>`+listenAll
       +(now?sec("Breaking news",cards(byTime.filter(i=>i.score>=55))):sec("Yesterday's news",cards(newest(main(D.yday.length?D.yday:D.latest.filter(i=>istDay(itemTime(i))===istDay(Date.now()-864e5)))).filter(i=>!/^(nse|bse)-/.test(i.sources[0].id)),60,"No news stored for yesterday.")))}
-    case "india":return tiles(["Nifty 50","Sensex","Bank Nifty","India VIX"])+listenAll+sec("Indian markets and economy",cards(byTime.filter(i=>!has(i,...GLOBAL))));
-    case "global":return tiles(["S&P 500","Dow Jones","Nasdaq","Nikkei 225"])+listenAll+sec("Global developments",cards(byTime.filter(i=>has(i,...GLOBAL))));
+    case "india":return listenAll+sec("General news from India",cards(newest(D.general.filter(i=>!i.world)),60,"General news is not loaded yet. It appears after the next update."))
+      +sec("Indian markets",tiles(["Nifty 50","Sensex","Bank Nifty","India VIX"]))+sec("Markets and economy news",cards(byTime.filter(i=>!has(i,...GLOBAL)),20));
+    case "global":{const T=[["all","All"],["travel","Travel & visas","Travel and Visas"],["climate","Climate","Climate and Environment"],["crisis","Crisis & conflict","Crisis and Conflict"],["health","Health","Health Outbreaks"]],cur=T.find(t=>t[0]===arg)||T[0];
+      const world=newest(D.general.filter(i=>i.world&&(!cur[2]||i.categories.includes(cur[2]))));
+      return `<div class="row">${T.map(t=>`<a href="#/global/${t[0]}"><button class="${t===cur?"sel":""}">${t[1]}</button></a>`).join("")}</div>`+listenAll
+      +sec("World news that matters to Indians",cards(world,60,"Nothing in this topic right now."))
+      +(cur===T[0]?sec("Global markets",tiles(["S&P 500","Dow Jones","Nasdaq","Nikkei 225"]))+sec("Global markets and economy news",cards(byTime.filter(i=>has(i,...GLOBAL)),20)):"");}
     case "sectors":{const all={};L.forEach(i=>i.sectors.forEach(s=>(all[s]??=[]).push(i)));
       if(arg)return `<a href="#/sectors">← All sectors</a>`+sec(`${esc(arg)} stocks (${inSector(arg).length})`,`<div class="card">${stockLinks(inSector(arg))||"No companies listed for this sector."}</div>`)+sec(esc(arg)+" news",cards(all[arg]||[]));
       return sec("Balance of potential impact in recent news (not price performance)",`<div class="tiles">${Object.entries(all).sort((a,b)=>b[1].length-a[1].length).map(([s,a])=>{const p=a.filter(i=>i.impact==="Positive").length,n=a.filter(i=>i.impact==="Negative").length;return `<a class="tile" href="#/sectors/${encodeURIComponent(s)}"><b>${esc(s)}</b><br><span class="up">${p} positive</span> · <span class="down">${n} negative</span><br><small>${a.length} stories</small></a>`}).join("")||'<p class="note">No sector news yet.</p>'}</div>`)+sec("End-of-day sector performance",movers())}
@@ -412,7 +417,7 @@ document.addEventListener("change",e=>{
 
 async function load(f,d){try{const r=await fetch("data/"+f,{cache:"no-cache"});return r.ok?await r.json():d}catch{return d}}
 async function refresh(){
-  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar","movers","focus","survey"];
+  const keys=["latest","quotes","market","status","summary","companies","events","index","brief","radar","movers","focus","survey","general"];
   const [got,yday]=await Promise.all([Promise.all(keys.map(k=>load(k+".json",D[k]))),load(`archive/${istDay(Date.now()-864e5)}.json`,D.yday)]);
   D.yday=yday;
   keys.forEach((k,i)=>D[k]=got[i]);
