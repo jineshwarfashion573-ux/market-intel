@@ -1,5 +1,5 @@
 // Network first, cached copy when offline. Timestamps in the data show how old it is.
-const C="imi-v16";
+const C="imi-v17";
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["./","app.js","style.css","icon.svg","icon-192.png","manifest.json"])))});
 self.addEventListener("fetch",e=>{
   if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin||new URL(e.request.url).searchParams.has("t")||e.request.url.endsWith(".mp3"))return;

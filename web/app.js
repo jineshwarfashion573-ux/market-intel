@@ -189,6 +189,34 @@ function todayPage(){
     +`<p class="note">${NOT_ADVICE}</p>`)
   +`<p><a class="tag" href="#/news">All the latest news →</a></p>`;
 }
+// Facts for and against, side by side. Plain rules on news and price data; there is no verdict.
+function forAgainst(sym,p,s){
+  const f=[],a=[],cut=Date.now()-1728e5;
+  const neg=D.latest.filter(i=>i.impact==="Negative"&&!i.routine&&new Date(itemTime(i))>cut&&i.stocks.some(x=>x.symbol===sym&&x.basis==="named"));
+  if(p){
+    f.push(`${p.reasons.length} recent ${p.reasons.length>1?"stories report":"story reports"} good news, from ${p.sources_count} publisher${p.sources_count>1?"s":""}.`);
+    if(p.reasons.some(r=>r.official))f.push("At least one story is an official company or exchange filing.");
+    if(p.sources_count<2)a.push("Only one publisher reports this so far.");
+  }
+  if(neg.length)a.push(`${neg.length} negative ${neg.length>1?"stories":"story"} about it in the last 2 days: "${neg[0].title}".`);
+  if(s){
+    if(s.day!=null&&s.day>=5)a.push(`Already up ${s.day.toFixed(1)}% today, so the news may be priced in.`);
+    else if(s.day!=null&&s.day>0&&p)f.push(`The price is up ${s.day.toFixed(1)}% today, which agrees with the news.`);
+    if(s.day!=null&&s.day<=-1.5&&p)a.push(`The price is down ${Math.abs(s.day).toFixed(1)}% today despite the good news.`);
+    if(s.chg1m!=null&&s.chg1m>=15)a.push(`Already up ${s.chg1m.toFixed(1)}% in the last month.`);
+    if(s.chg1m!=null&&s.chg1m<=-10)a.push(`Down ${Math.abs(s.chg1m).toFixed(1)}% in the last month.`);
+    if(s.chg5!=null&&s.chg5>=0&&s.chg5<8&&p)f.push(`Up ${s.chg5.toFixed(1)}% over the last 5 trading days, without a sharp run-up.`);
+    if(s.high&&s.high<=s.price*2.2){
+      const gap=(s.high/s.price-1)*100;
+      if(gap<=3)a.push("Within 3% of its 1-year high.");
+      else if(gap>=20)f.push(`${gap.toFixed(0)}% below its 1-year high, so there is distance to it.`);
+    }
+    if(s.vol&&s.vol*Math.sqrt(21)>=.12)a.push("Its price has been swinging widely (more than 12% a month), so surprises are common.");
+  }
+  if(!f.length&&!a.length)return "";
+  const list=(t,c,x)=>`<div class="fa ${c}"><b>${t}</b>${x.length?`<ul>${x.map(y=>`<li>${esc(y)}</li>`).join("")}</ul>`:`<p class="note">Nothing found.</p>`}</div>`;
+  return sec("For and against",`<div class="fagrid">${list("In its favour","up",f)}${list("Points of caution","down",a)}</div><p class="note">Facts only, from the news and prices above. There is no verdict: you decide how much each point matters. ${NOT_ADVICE}</p>`);
+}
 function stockFocus(sym){
   const s=D.radar.stocks?.[sym],p=(D.focus.picks||[]).find(x=>x.symbol===sym),sc=D.focus.scen?.[sym];
   if(!s&&!p)return "";
@@ -202,6 +230,7 @@ function stockFocus(sym){
   }
   if(p)h+=sec("The news behind it",p.reasons.map(r=>`<div class="card"><a href="${safeUrl(r.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(r.title)}</b></a><br><small class="note">${esc(r.source)} · ${esc(when(r.published))}${r.official?" · official filing":""}${r.publishers>1?` · ${r.publishers} publishers`:""}</small>${r.summary?`<p>${esc(r.summary)}</p>`:""}</div>`).join(""));
   else h+=`<p class="note">Not in today's focus list: no strong positive news in the last 2 days.</p>`;
+  h+=forAgainst(sym,p,s);
   if(sc)h+=sec("What could happen next",`<div class="card"><p><b class="up">Could go well</b><br>${esc(sc.bull||"Not enough in the news to say.")}</p><p><b>Most likely</b><br>${esc(sc.base)}</p><p><b class="down">Could go wrong</b><br>${esc(sc.bear||"Not enough in the news to say.")}</p>${sc.watch?`<p><b>What to watch</b><br>${esc(sc.watch)}</p>`:""}<p class="note">Written by AI from only the news above and the price facts. ${NOT_ADVICE}</p></div>`);
   else if(p)h+=`<p class="note">The next-step scenarios are not ready yet. They are written a few minutes after a stock enters the list.</p>`;
   return h;
