@@ -15,7 +15,11 @@ const istDay=d=>new Date(d).toLocaleDateString("en-CA",IST);
 const itemTime=i=>i.published||i.collected;
 const newest=a=>[...a].sort((x,y)=>itemTime(y).localeCompare(itemTime(x)));
 const has=(i,...c)=>c.some(x=>i.categories.includes(x));
-const watched=i=>i.stocks.some(s=>s.basis==="named"&&watch.includes(s.symbol));
+// A watchlist entry is a listed company's symbol, or any word you typed (such as a company we do not list): its news is found by name.
+const isSymbol=w=>D.companies.some(c=>c.symbol===w);
+const wordRx=w=>new RegExp("(^|[^a-z0-9])"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z0-9]|$)","i");
+let wordCache={};
+const watched=i=>i.stocks.some(s=>s.basis==="named"&&watch.includes(s.symbol))||watch.some(w=>!isSymbol(w)&&(wordCache[w]??=wordRx(w)).test(i.title+" "+(i.summary||"")));
 const GLOBAL=["International Markets","US Federal Reserve and Global Economic Events","Geopolitical Developments","Trade Tariffs and International Trade"];
 const main=a=>a.filter(i=>!i.routine||watched(i));
 
@@ -270,8 +274,18 @@ function stockPage(sym){
   +sec("Bulk and block deals",deals.length?`<div class="card"><table>${deals.map(d=>`<tr><td>${esc(d.date)}</td><td>${esc(d.type)}</td><td>${esc(d.client)}</td><td>${esc(d.side)}</td><td>${esc(d.qty)} @ ${esc(d.price)}</td></tr>`).join("")}</table></div>`:`<p class="note">None loaded.</p>`)
   +groups.map(([t,a])=>`<details><summary>${t} (${a.length})</summary>${cards(a,15)}</details>`).join("");
 }
+let watchMsg="";
 function companyFinder(){
-  return `<div class="row"><input id="find" list="cos" placeholder="Company name or NSE symbol" autocomplete="off"><datalist id="cos">${D.companies.map(c=>`<option value="${esc(c.symbol)}">${esc(c.name)}</option>`).join("")}</datalist><button id="go">Open</button></div>`;
+  return `<div class="row"><input id="find" list="cos" placeholder="Add a stock: company name or symbol" autocomplete="off" style="flex:1 1 200px"><datalist id="cos">${D.companies.map(c=>`<option value="${esc(c.name)}">${esc(c.symbol)}</option>`).join("")}</datalist><button id="wadd" class="sel">Add</button></div>`;
+}
+function addWatch(text){
+  const q=text.trim();if(!q)return;
+  const {hit,maybe}=findCompanies(q.toLowerCase());
+  if(maybe.length){watchMsg="Which one? "+maybe.map(c=>`<button data-wadd="${esc(c.symbol)}">${esc(c.name)}</button>`).join(" ");return}
+  const item=hit?hit.symbol:q.slice(0,40);
+  if(watch.some(w=>w.toLowerCase()===item.toLowerCase())){watchMsg=`${esc(hit?hit.name:q)} is already in your watchlist.`;return}
+  watch=[...watch,item];
+  watchMsg=hit?`Added ${esc(hit.name)}.`:`Added "${esc(q)}". It is not in our company list, so its news is found by searching for that word.`;
 }
 let F=store.get("filters",{});
 function searchPage(){
@@ -336,7 +350,10 @@ function view(page,arg){
     case "sectors":{const all={};L.forEach(i=>i.sectors.forEach(s=>(all[s]??=[]).push(i)));
       if(arg)return `<a href="#/sectors">← All sectors</a>`+sec(`${esc(arg)} stocks (${inSector(arg).length})`,`<div class="card">${stockLinks(inSector(arg))||"No companies listed for this sector."}</div>`)+sec(esc(arg)+" news",cards(all[arg]||[]));
       return sec("Balance of potential impact in recent news (not price performance)",`<div class="tiles">${Object.entries(all).sort((a,b)=>b[1].length-a[1].length).map(([s,a])=>{const p=a.filter(i=>i.impact==="Positive").length,n=a.filter(i=>i.impact==="Negative").length;return `<a class="tile" href="#/sectors/${encodeURIComponent(s)}"><b>${esc(s)}</b><br><span class="up">${p} positive</span> · <span class="down">${n} negative</span><br><small>${a.length} stories</small></a>`}).join("")||'<p class="note">No sector news yet.</p>'}</div>`)+sec("End-of-day sector performance",movers())}
-    case "watchlist":return companyFinder()+`<div class="row">${watch.map(s=>`<span class="tag"><a href="#/stock/${encodeURIComponent(s)}">${esc(s)}</a> <button data-rm="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`).join("")||'<span class="note">Add stocks to highlight their news.</span>'}</div>`+sec("News for your stocks",cards(newest(D.latest.filter(watched))));
+    case "watchlist":{const pool=D.history||D.latest,mine=newest(pool.filter(watched)),msg=watchMsg;watchMsg="";
+      return companyFinder()+(msg?`<p class="note">${msg}</p>`:"")
+      +`<div class="row">${watch.map(s=>{const q=D.radar.stocks?.[s],c=D.companies.find(x=>x.symbol===s);return `<span class="tag wchip">${isSymbol(s)?`<a href="#/stock/${encodeURIComponent(s)}">${esc(c.name)}</a>`:`<b>${esc(s)}</b>`}${q?` ${rs(q.price)} ${q.day!=null?pct(q.day):""}`:""} <button data-rm="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`}).join("")||'<span class="note">Nothing added yet. Type a company name or symbol above and tap Add.</span>'}</div>`
+      +(watch.length?sec(`News about your stocks (${mine.length})`,cards(mine,80,"No news about your stocks in the "+(D.history?"last 30 days":"last 3 days")+". Tap the button below to look further back.")+(D.history?"":`<p><button id="hist">Look back 30 days</button></p>`)):"");}
     case "stock":return stockPage(arg);
     case "corporate":return sec("Corporate announcements and filings",cards(newest(D.latest.filter(i=>has(i,"Corporate Announcements","Company Results and Earnings"))),80));
     case "briefing":return briefing(arg||phase());
@@ -372,10 +389,11 @@ document.addEventListener("click",async e=>{
   if(t.dataset.listen){const id=t.dataset.listen,i=shown.find(x=>x.id===id);if(L.id===id)stopListen();else if(i){L.queue=[i];playNext()}return}
   if(t.id==="listenAll"){if(L.id)stopListen();else{L.queue=shown.slice(0,40);playNext()}return}
   const save=()=>{store.set("watch",watch);store.set("prefs",prefs)};
+  if(t.id==="wadd"){addWatch($("#find").value);store.set("watch",watch);render();return}
+  if(t.dataset.wadd){addWatch(t.dataset.wadd);store.set("watch",watch);render();return}
   if(t.dataset.pick){F.fq=t.dataset.pick;store.set("filters",F);$("#fq").value=F.fq;results();return}
   if(t.id==="star"){const s=t.dataset.s;watch=watch.includes(s)?watch.filter(x=>x!==s):[...watch,s]}
   else if(t.dataset.rm)watch=watch.filter(x=>x!==t.dataset.rm);
-  else if(t.id==="go"){const v=$("#find").value.trim().toLowerCase();const c=D.companies.find(c=>c.symbol.toLowerCase()===v)||D.companies.find(c=>v&&c.name.toLowerCase().includes(v));if(c)location.hash="#/stock/"+encodeURIComponent(c.symbol);else alert("Company not found in the list.");return}
   else if(t.id==="hist"){t.textContent="Loading…";D.history=(await Promise.all(D.index.slice(-30).map(d=>load("archive/"+d+".json",[])))).flat();F.fd="";D.dayItems=null}
   else if(t.id==="theme")prefs.theme=prefs.theme==="dark"?"light":"dark";
   else if(t.id==="tv")prefs.widgets=!prefs.widgets;
@@ -383,6 +401,7 @@ document.addEventListener("click",async e=>{
   else return;
   save();render();
 });
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="find"){addWatch(e.target.value);store.set("watch",watch);render()}});
 document.addEventListener("change",e=>{
   if(e.target.dataset.kind)prefs.kinds=e.target.checked?[...prefs.kinds,e.target.dataset.kind]:prefs.kinds.filter(k=>k!==e.target.dataset.kind);
   else if(e.target.id==="every"){prefs.every=+e.target.value;schedule()}
